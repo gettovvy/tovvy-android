@@ -1,0 +1,187 @@
+package app.tovvy.ui
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import app.tovvy.capture.Sms
+import app.tovvy.data.Api
+import app.tovvy.data.Auth
+import app.tovvy.data.Prefs
+import app.tovvy.push.Push
+import app.tovvy.ui.theme.Brand
+import app.tovvy.ui.theme.TovvyTheme
+import app.tovvy.work.Workers
+import app.tovvy.work.sendHeartbeat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (intent?.getBooleanExtra(app.tovvy.places.Places.EXTRA_TAG, false) == true) AppState.tagFromTap = true
+        val startTab = Tab.entries.firstOrNull { it.name == intent?.getStringExtra(Push.EXTRA_TAB) } ?: Tab.Home
+        setContent {
+            TovvyTheme {
+                val prefs = remember { Prefs(this).also { AppState.load(this) } }
+                var signedIn by remember { mutableStateOf(!Auth.required || Auth.signedIn) }
+                var welcomed by remember { mutableStateOf(prefs.welcomeSeen || signedIn) }
+                if (Auth.required) DisposableEffect(Unit) { onDispose(Auth.observe { signedIn = it }) }
+                // Server is authoritative for consent (version bumps, withdrawal on another device).
+                LaunchedEffect(signedIn) {
+                    if (!signedIn) return@LaunchedEffect
+                    runCatching { withContext(Dispatchers.IO) { Api(prefs).me() } }.onSuccess { me ->
+                        prefs.consentedVersion = if (me.capture_allowed) me.capture_consent.version else null
+                        AppState.consented = me.capture_allowed
+                    }
+                }
+                val snackHost = remember { SnackbarHostState() }
+                val scope = rememberCoroutineScope()
+                val snacker = remember { Snacker(snackHost, scope) }
+                CompositionLocalProvider(LocalSnack provides snacker) {
+                    Box(Modifier.fillMaxSize().background(Color.White)) {
+                        when {
+                            !signedIn && !welcomed -> Welcome { prefs.welcomeSeen = true; welcomed = true }
+                            !signedIn -> SignIn()
+                            AppState.restarting -> ConsentScreen(onCancel = { AppState.restarting = false })
+                            // Withdrawn consent keeps Home readable in stopped mode (design 39); new users see the notice.
+                            !AppState.consented && !AppState.onboarded -> ConsentScreen()
+                            !AppState.onboarded -> Onboarding { prefs.onboarded = true; AppState.onboarded = true }
+                            else -> Shell(startTab)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+enum class Tab(val title: String) { Home("Home"), Activity("Activity"), People("People"), Attention("Inbox") }
+
+@Composable
+private fun Shell(startTab: Tab = Tab.Home) {
+    val ctx = LocalContext.current
+    var tab by rememberSaveable { mutableStateOf(startTab) }
+    var inboxCount by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(Unit) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            withContext(Dispatchers.IO) {
+                if (AppState.consented) {
+                    Sms.scanInbox(ctx)                       // catch anything missed while closed
+                    Workers.uploadSoon(ctx)
+                    runCatching { sendHeartbeat(ctx) }
+                    // A-4: opened from the notification, or within 10 min of a payment -> one reading for those payments
+                    val source = if (AppState.tagFromTap) "tap" else "app_open"
+                    AppState.tagFromTap = false
+                    runCatching { app.tovvy.places.Places.tagRecent(ctx, source) }
+                }
+                Push.syncToken(ctx)
+            }
+            AppState.changed()                               // fresh numbers every time the app comes back
+        }
+    }
+    LaunchedEffect(AppState.dataVersion) {
+        runCatching { withContext(Dispatchers.IO) { Api(Prefs(ctx)).inbox().items.size } }.onSuccess { inboxCount = it }
+    }
+    val top = AppState.stack.lastOrNull()
+    BackHandler(enabled = top != null) { AppState.pop() }
+    val snacker = LocalSnack.current
+
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(containerColor = Color.White, bottomBar = {
+            Column {
+                HorizontalDivider(color = Brand.Line)
+                NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+                    Tab.entries.forEach { t ->
+                        val selected = tab == t
+                        NavigationBarItem(selected = selected, onClick = { tab = t },
+                            label = { Text(t.title, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) },
+                            colors = NavigationBarItemDefaults.colors(indicatorColor = Brand.RoseMilk,
+                                selectedIconColor = Brand.Jamun, selectedTextColor = Brand.Jamun,
+                                unselectedIconColor = Brand.Ink2, unselectedTextColor = Brand.Ink2),
+                            icon = {
+                                val icon = when (t) {
+                                    Tab.Home -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
+                                    Tab.Activity -> if (selected) Icons.AutoMirrored.Rounded.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong
+                                    Tab.People -> if (selected) Icons.Rounded.People else Icons.Outlined.People
+                                    Tab.Attention -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
+                                }
+                                if (t == Tab.Attention && inboxCount > 0) BadgedBox(badge = {
+                                    Badge(containerColor = Brand.GuavaDeep, contentColor = Color.White) {
+                                        Text(if (inboxCount > 9) "9+" else "$inboxCount", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }) { Icon(icon, null) } else Icon(icon, null)
+                            })
+                    }
+                }
+            }
+        }, snackbarHost = { if (top == null) TovvySnackbarHost(snacker) }) { pad ->
+            Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
+                when (tab) {
+                    Tab.Home -> HomeScreen(goTab = { tab = it })
+                    Tab.Activity -> ActivityScreen()
+                    Tab.People -> PeopleScreen()
+                    Tab.Attention -> AttentionScreen(inboxCount)
+                }
+            }
+        }
+        if (top != null) Box(Modifier.fillMaxSize().background(Color.White)) {
+            when (top) {
+                Route.Account -> AccountScreen()
+                Route.Ask -> AskScreen()
+                is Route.Payment -> PaymentScreen(top.txn)
+                is Route.CategorySpend -> CategorySpendScreen(top.category, top.month)
+            }
+            TovvySnackbarHost(snacker, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+        }
+    }
+}

@@ -1,0 +1,19 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+captures/
+# Local machine / IDE
+local.properties
+.idea/
+*.iml
+.DS_Store
+# Never commit project config, keys or signing material
+google-services.json
+*.jks
+*.keystore
+keystore.properties
+release.properties
+app/schemas/

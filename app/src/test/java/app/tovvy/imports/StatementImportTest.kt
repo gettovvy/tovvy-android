@@ -1,0 +1,99 @@
+package app.tovvy.imports
+
+import app.tovvy.capture.Redactor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Synthetic data only. */
+class StatementImportTest {
+    private val digest = { ns: String, v: String ->
+        MessageDigest.getInstance("SHA-256").digest("$ns|$v".toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
+    }
+    private val red = Redactor(digest)
+
+    @Test fun statementTokensEqualSmsTokens() {
+        val sms = red.redact("Sent Rs.1200.00 From HDFC Bank A/C *4821 To asha@okhdfc On 21/12/26 Ref 634512987001")
+        assertTrue(sms, "acct_${red.accountId("HDFC Bank - 4821")}" in sms)
+        assertTrue(sms, "ref_${red.refId("634512987001")}" in sms)
+        assertTrue(sms, "payee_${red.payeeId("asha@okhdfc")}" in sms)
+        // bare 12-digit RRN (no "Ref" label) is tokenized under the same namespace and value
+        assertTrue("ref_${red.refId("634512987001")}" in red.redact("UPI 634512987001 credited"))
+    }
+
+    @Test fun amountsAreExactPaise() {
+        assertEquals(-120000L, PaytmStatement.parseAmount("-1,200.00"))
+        assertEquals(50050L, PaytmStatement.parseAmount("+ Rs. 500.5"))
+        assertEquals(99L, PaytmStatement.parseAmount("₹0.99"))
+        assertNull(PaytmStatement.parseAmount("—"))
+    }
+
+    @Test fun datesInTextAndExcelSerialForms() {
+        assertEquals("2026-12-21T14:44+05:30", PaytmStatement.parseWhen("21/12/2026", "14:44:00"))
+        assertEquals("2026-12-21T14:44+05:30", PaytmStatement.parseWhen("21 Dec 2026", "2:44 PM"))
+        assertEquals("2026-12-21T12:00+05:30", PaytmStatement.parseWhen("46377", null))        // serial date
+        assertEquals("2026-12-21T18:00+05:30", PaytmStatement.parseWhen("46377.75", null))     // serial date-time
+    }
+
+    @Test fun parsesPaytmLikeSheetFromXlsx() {
+        val rows = listOf(
+            listOf("Paytm UPI Statement"),
+            listOf(),
+            listOf("Date", "Time", "Transaction Details", "Other Transaction Details (UPI ID or A/c No)",
+                "Your Account", "Amount", "UPI Ref No.", "Order ID", "Remarks", "Tags", "Comment"),
+            listOf("21/12/2026", "14:44:00", "Paid to Green Valley Cafe", "gvcafe@ybl", "HDFC Bank - 4821",
+                "-1,200.00", "634512987001", "", "", "#Food", ""),
+            listOf("22/12/2026", "09:10:00", "Received from Asha Rao 9876543210", "asha@okhdfc", "HDFC Bank - 4821",
+                "+400", "634512987002", "", "", "", ""),
+            listOf("23/12/2026", "10:00:00", "Paid to Tea Stall", "tea@paytm", "HDFC Bank - 4821", "-60", "", "", "", "", ""),
+            listOf("23/12/2026", "10:00:00", "Paid to Tea Stall", "tea@paytm", "HDFC Bank - 4821", "-60", "", "", "", "", ""),
+            listOf("garbage", "", "", "", "", "abc", "", "", "", "", ""),
+        )
+        val sheets = Xlsx.read(xlsx(rows).inputStream())
+        val res = PaytmStatement(red).parse(sheets)
+        assertEquals(4, res.rows.size)
+        assertEquals(1, res.skipped)
+        val (cafe, asha, tea1, tea2) = res.rows
+        assertEquals("debit", cafe.direction); assertEquals(120000L, cafe.amount_minor)
+        assertEquals("Green Valley Cafe", cafe.counterparty); assertEquals("#Food", cafe.tag)
+        assertEquals(red.refId("634512987001"), cafe.ref_token)
+        assertEquals(red.accountId("4821"), cafe.account_token)
+        assertEquals("2026-12-21T14:44+05:30", cafe.occurred_at)
+        assertEquals("credit", asha.direction); assertEquals(40000L, asha.amount_minor)
+        assertTrue("phone redacted", asha.counterparty!!.contains("[PHONE]") && !asha.counterparty!!.contains("98765"))
+        assertEquals(1, tea1.occurrence); assertEquals(2, tea2.occurrence)
+        val raw = res.rows.toString()
+        assertTrue("no raw identifiers leave the parser", listOf("gvcafe@ybl", "634512987001", "4821").none { it in raw })
+    }
+
+    /** Minimal xlsx writer for tests (shared strings + one sheet). */
+    private fun xlsx(rows: List<List<String>>): ByteArray {
+        val strings = rows.flatten().filter { it.isNotEmpty() }.distinct()
+        fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;")
+        val sheet = buildString {
+            append("<worksheet><sheetData>")
+            rows.forEachIndexed { ri, r ->
+                append("<row r=\"${ri + 1}\">")
+                r.forEachIndexed { ci, v ->
+                    if (v.isNotEmpty()) append("<c r=\"${'A' + ci}${ri + 1}\" t=\"s\"><v>${strings.indexOf(v)}</v></c>")
+                }
+                append("</row>")
+            }
+            append("</sheetData></worksheet>")
+        }
+        val files = mapOf(
+            "xl/workbook.xml" to """<workbook xmlns:r="r"><sheets><sheet name="Passbook" sheetId="1" r:id="rId1"/></sheets></workbook>""",
+            "xl/_rels/workbook.xml.rels" to """<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>""",
+            "xl/sharedStrings.xml" to "<sst>" + strings.joinToString("") { "<si><t>${esc(it)}</t></si>" } + "</sst>",
+            "xl/worksheets/sheet1.xml" to sheet,
+        )
+        val bos = ByteArrayOutputStream()
+        ZipOutputStream(bos).use { z -> files.forEach { (n, c) -> z.putNextEntry(ZipEntry(n)); z.write(c.toByteArray()); z.closeEntry() } }
+        return bos.toByteArray()
+    }
+}

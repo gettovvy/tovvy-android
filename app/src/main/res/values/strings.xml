@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Tovvy</string>
+    <string name="listener_label">Tovvy payment detection</string>
+</resources>
