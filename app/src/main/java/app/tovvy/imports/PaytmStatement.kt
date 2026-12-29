@@ -18,9 +18,9 @@ import java.util.Locale
  */
 class PaytmStatement(private val redactor: Redactor) {
 
-    data class Result(val rows: List<StatementRowIn>, val skipped: Int, val sheet: String?)
+    data class Result(val rows: List<StatementRowIn>, val skipped: Int, val sheet: String?, val source: String = "paytm")
 
-    class Unrecognized : Exception("This doesn't look like a Paytm UPI statement.")
+    class Unrecognized : Exception("This doesn't look like a Paytm or PhonePe statement.")
 
     private enum class Col { DATE, TIME, DETAILS, OTHER, ACCOUNT, AMOUNT, REF, STATUS, TAG, TYPE }
 
@@ -30,7 +30,7 @@ class PaytmStatement(private val redactor: Redactor) {
         Col.DETAILS to listOf("transaction details", "details", "description", "narration", "paid to / received from"),
         Col.OTHER to listOf("other transaction details (upi id or a/c no)", "other transaction details", "upi id",
             "vpa", "other party"),
-        Col.ACCOUNT to listOf("your account", "account", "bank account"),
+        Col.ACCOUNT to listOf("your account", "account", "bank account", "credit/debit instrument"),
         Col.AMOUNT to listOf("amount", "amount (rs.)", "amount (inr)", "amount(rs)"),
         Col.REF to listOf("upi ref no.", "upi ref no", "upi ref. no.", "upi reference no", "upi ref", "rrn", "utr"),
         Col.STATUS to listOf("status", "transaction status"),
@@ -47,10 +47,13 @@ class PaytmStatement(private val redactor: Redactor) {
             var skipped = 0
             for (r in sheet.rows.drop(hdrIdx + 1)) {
                 if (r.all { it.isNullOrBlank() }) continue
+                if (cols[Col.AMOUNT]?.let { r.getOrNull(it) }.isNullOrBlank()) continue   // footers and notes, not rows
                 val row = runCatching { toRow(r, cols) }.getOrNull()
                 if (row == null) skipped++ else out += row
             }
-            return Result(withOccurrence(out), skipped, sheet.name)
+            // PhonePe's export (CSV) has a "Credit/debit instrument" column; Paytm's (.xlsx) doesn't
+            val phonepe = sheet.rows[hdrIdx].any { it?.trim()?.lowercase() == "credit/debit instrument" }
+            return Result(withOccurrence(out), skipped, sheet.name, if (phonepe) "phonepe" else "paytm")
         }
         throw Unrecognized()
     }
@@ -83,7 +86,9 @@ class PaytmStatement(private val redactor: Redactor) {
         val at = parseWhen(cell(Col.DATE) ?: return null, cell(Col.TIME)) ?: return null
         val other = cell(Col.OTHER)
         val vpa = other?.let { VPA.find(it)?.value }
-        val name = PREFIX.replace(details, "").trim().ifEmpty { null }?.let { redactor.redact(it).take(120) }
+        // PhonePe "Transfer to XXXXXX6264": money moved to the user's own account -> own transfer on the server
+        val name = if (OWN_ACCOUNT.matches(details.trim())) "[ACCOUNT_HOLDER]"
+            else PREFIX.replace(details, "").trim().ifEmpty { null }?.let { redactor.redact(it).take(120) }
         val status = when (cell(Col.STATUS)?.lowercase()) {
             null, "", "success", "successful", "completed" -> "successful"
             "failed", "failure", "declined" -> "failed"
@@ -112,11 +117,12 @@ class PaytmStatement(private val redactor: Redactor) {
         private val PAID = Regex("^(paid|sent|money sent|payment to|transferred)", RegexOption.IGNORE_CASE)
         private val PREFIX = Regex("^(paid to|money sent to|sent to|received from|money received from|payment to|" +
             "transferred to)\\s*", RegexOption.IGNORE_CASE)
+        private val OWN_ACCOUNT = Regex("^transfer(red)? to x+\\d{3,4}$", RegexOption.IGNORE_CASE)
         private val VPA = Regex("[\\w.\\-]{2,}@[a-zA-Z]{2,}")
         private val REF = Regex("\\d{6,}")
         private val LAST4 = Regex("\\d{4,}")
         private val DATE_FORMATS = listOf("d/M/yyyy", "d-M-yyyy", "d MMM yyyy", "d MMM, yyyy", "yyyy-MM-dd", "d/M/yy",
-            "d-MMM-yyyy", "d-MMM-yy").map { DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it)
+            "d-MMM-yyyy", "d-MMM-yy", "MMM d, yyyy", "MMM dd, yyyy").map { DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it)
             .toFormatter(Locale.ENGLISH) }
         private val TIME_FORMATS = listOf("H:mm:ss", "H:mm", "h:mm:ss a", "h:mm a", "hh:mm a")
             .map { DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH) }

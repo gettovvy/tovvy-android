@@ -54,8 +54,8 @@ android {
         applicationId = "app.tovvy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0-beta"
+        versionCode = 3
+        versionName = "0.2.1-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         for (k in listOf("PROJECT_ID", "PROJECT_NUMBER", "APP_ID", "API_KEY", "WEB_CLIENT_ID")) {
             buildConfigField("String", "FB_$k", "\"${firebase[k] ?: ""}\"")

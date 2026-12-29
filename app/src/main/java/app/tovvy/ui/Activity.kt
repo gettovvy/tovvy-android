@@ -67,6 +67,7 @@ import app.tovvy.data.Keys
 import app.tovvy.data.Prefs
 import app.tovvy.data.Txn
 import app.tovvy.data.TxnDetail
+import app.tovvy.imports.Csv
 import app.tovvy.imports.PaytmStatement
 import app.tovvy.imports.Xlsx
 import app.tovvy.ui.theme.Brand
@@ -102,7 +103,7 @@ fun ActivityScreen() {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More options") }
                 DropdownMenu(menu, { menu = false }, containerColor = Color.White) {
-                    DropdownMenuItem({ Text("Import Paytm statement") }, { menu = false; importer.pick() })
+                    DropdownMenuItem({ Text("Import a statement") }, { menu = false; importer.pick() })
                 }
             }
         }
@@ -113,8 +114,8 @@ fun ActivityScreen() {
                         .clickable { importer.pick() }.padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Use Paytm?", style = MaterialTheme.typography.titleSmall)
-                            Muted("Import your Paytm statement (.xlsx)")
+                            Text("Use Paytm or PhonePe?", style = MaterialTheme.typography.titleSmall)
+                            Muted("Import your statement to fill in past payments")
                         }
                         IconButton(onClick = { prefs.paytmHintHidden = true; hintHidden = true }) {
                             Icon(Icons.Rounded.Close, "Hide", tint = Brand.Ink2)
@@ -123,7 +124,7 @@ fun ActivityScreen() {
                 }
                 if (page.items.isEmpty()) item {
                     EmptyState("No payments yet", "They'll appear here as your money alerts come in. Pay for anything with UPI to see the first one.",
-                        action = "Import Paytm statement", onAction = { importer.pick() })
+                        action = "Import a statement", onAction = { importer.pick() })
                 }
                 var lastDay = ""
                 page.items.forEach { t ->
@@ -169,10 +170,11 @@ fun rememberImporter(): Importer {
                     require(bytes.size < 20_000_000) { "File too large" }
                     val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
                     val me = Prefs(ctx).holderName        // own name -> [ACCOUNT_HOLDER], so transfers to yourself count as own transfers
-                    val parsed = PaytmStatement(Redactor(Keys::digest).apply { holderName = { me } }).parse(Xlsx.read(bytes.inputStream()))
+                    val sheets = runCatching { Xlsx.read(bytes.inputStream()) }.getOrElse { listOf(Csv.read(bytes.decodeToString())) }
+                    val parsed = PaytmStatement(Redactor(Keys::digest).apply { holderName = { me } }).parse(sheets)
                     if (parsed.rows.isEmpty()) error("No transactions found in this file.")
                     val api = Api(Prefs(ctx))
-                    var out = parsed.rows.chunked(2000).map { api.importStatement("paytm", sha, it) }
+                    var out = parsed.rows.chunked(2000).map { api.importStatement(parsed.source, sha, it) }
                     repeat(10) {                                   // wait briefly for reconciliation
                         if (out.sumOf { it.processing } == 0) return@repeat
                         kotlinx.coroutines.delay(1500)
@@ -189,7 +191,7 @@ fun rememberImporter(): Importer {
             }.onFailure { e ->
                 error = when (e) {
                     is PaytmStatement.Unrecognized -> e.message
-                    is Xlsx.NotXlsx -> "Please pick the .xlsx statement downloaded from Paytm."
+                    is Xlsx.NotXlsx, is Csv.NotCsv -> "Please pick the Paytm statement (.xlsx) or the PhonePe statement (.csv)."
                     is IllegalStateException, is IllegalArgumentException -> e.message
                     else -> friendly(e)
                 }
@@ -200,15 +202,15 @@ fun rememberImporter(): Importer {
     }
     val pick = {
         launcher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/octet-stream", "application/vnd.ms-excel"))
+            "application/octet-stream", "application/vnd.ms-excel", "text/csv", "text/comma-separated-values"))
     }
     return remember {
         Importer(pick) {
             if (open) TovvySheet(onDismiss = { if (!busy) open = false }) {
-                Text("Import your Paytm statement", style = MaterialTheme.typography.headlineMedium)
+                Text("Import a statement", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(8.dp))
-                Muted("Download the UPI statement (.xlsx) from the Paytm app, then pick it here. Tovvy reads it on your phone and " +
-                    "turns account numbers into codes before anything is sent.", style = TovvyText.Body15)
+                Muted("Download your statement from the Paytm app (.xlsx) or the PhonePe app (.csv), then pick it here. Tovvy " +
+                    "reads it on your phone and turns account numbers into codes before anything is sent.", style = TovvyText.Body15)
                 Spacer(Modifier.height(16.dp))
                 if (busy) {
                     Text("Reading statement…", style = MaterialTheme.typography.titleSmall)
