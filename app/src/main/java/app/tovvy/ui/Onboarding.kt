@@ -403,7 +403,7 @@ fun Onboarding(done: () -> Unit) {
             Text("You're set.", style = MaterialTheme.typography.displayLarge)
             Spacer(Modifier.height(12.dp))
             Text("Spend like you always do. Your payments show up in Activity as they come in, and splits work from day 1. " +
-                "Tips appear once there's enough to say, often in week 2.",
+                "Tips appear once there's enough to say, usually week 2 or later.",
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 25.sp))
         }
     }

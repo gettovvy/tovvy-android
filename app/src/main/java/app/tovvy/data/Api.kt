@@ -69,6 +69,8 @@ class ApiException(val code: Int, val error: String?) : IOException("HTTP $code 
     val saving_minor: Long? = null, val state: String, val week: String, val created_at: String,
     val facts: JsonObject = JsonObject(emptyMap()),
 )
+@Serializable data class SnapItem(val type: String, val text: String)
+@Serializable data class Snapshot(val items: List<SnapItem> = emptyList(), val days: Int = 0, val since: String? = null)
 @Serializable data class TipsList(val items: List<TipOut>, val muted: List<String>, val types: List<String>)
 @Serializable data class TipEvidence(val id: String, val occurred_at: String, val amount_minor: Long,
                                      val counterparty: String? = null, val category: String)
@@ -120,13 +122,23 @@ class ApiException(val code: Int, val error: String?) : IOException("HTTP $code 
 @Serializable data class Inbox(val items: List<Intervention>)
 @Serializable data class Participant(val name: String)
 @Serializable data class SplitIn(val transaction_id: String, val participants: List<Participant>, val method: String = "equal")
-@Serializable data class ChatIn(val question: String)
+@Serializable data class ChatIn(val question: String, val actions: Boolean)   // always sent: this build shows Confirm cards
 @Serializable data class ChatItem(val id: String, val occurred_at: String, val payee: String? = null,
                                   val amount_minor: Long, val user_share_minor: Long? = null,
                                   val direction: String = "debit", val category: String)
+/** ADR-019: a change Tovvy proposes. Nothing changes until the user taps Confirm (single use, 15 minutes). */
+@Serializable data class ChatProposal(val id: String, val kind: String, val summary: String,
+                                      val items: List<ChatItem> = emptyList(), val payments_count: Int = 0,
+                                      val total_minor: Long = 0, val category: String? = null, val expires_at: String)
 /** P-15: [answer] is phrased from [items]/facts the server computed; numbers never come from the model. */
 @Serializable data class ChatOut(val answer: String, val intent: String, val items: List<ChatItem> = emptyList(),
-                                 val phrased_by: String = "template")
+                                 val phrased_by: String = "template", val proposal: ChatProposal? = null)
+@Serializable data class ChatActionOut(val proposal_id: String, val message: String = "Done.",
+                                       val rule_ids: List<String> = emptyList(), val split_id: String? = null,
+                                       val settlement_id: String? = null)
+@Serializable data class ChatPast(val at: String, val question: String, val answer: String, val intent: String,
+                                  val items: List<ChatItem> = emptyList())
+@Serializable data class ChatHistory(val items: List<ChatPast> = emptyList(), val keep_days: Int = 30)
 @Serializable data class SplitOut(val split_id: String, val share_text: String, val user_share_minor: Long)
 
 class Api(private val prefs: Prefs) {
@@ -178,6 +190,7 @@ class Api(private val prefs: Prefs) {
         call("POST", "/v1/imports", json.encodeToString(ImportIn(device, source, fileSha, rows)))
     fun importStatus(id: String): ImportOut = call("GET", "/v1/imports/$id")
     fun tips(): TipsList = call("GET", "/v1/tips")
+    fun snapshot(): Snapshot = call("GET", "/v1/snapshot")
     fun tip(id: String): TipDetail = call("GET", "/v1/tips/$id")
     fun respondTip(id: String, action: String) { call<JsonElement>("POST", "/v1/tips/$id/respond", "{\"action\":\"$action\"}") }
     fun muteTip(type: String, muted: Boolean) {
@@ -235,7 +248,13 @@ class Api(private val prefs: Prefs) {
     fun places(): PlacesOut = call("GET", "/v1/places?days=30")
     fun cancelSplit(splitId: String) { call<Unit>("DELETE", "/v1/splits/$splitId") }   // 204, empty body
     fun dismissObligation(id: String) { call<JsonElement>("POST", "/v1/obligations/$id/dismiss") }
-    fun chat(question: String): ChatOut = call("POST", "/v1/chat", json.encodeToString(ChatIn(question)))
+    fun chat(question: String): ChatOut = call("POST", "/v1/chat", json.encodeToString(ChatIn(question, actions = true)))
+    fun chatHistory(): ChatHistory = call("GET", "/v1/chat/history")
+    fun clearChat() { call<Unit>("DELETE", "/v1/chat/history") }   // 204
+    fun confirmAction(id: String): ChatActionOut = call("POST", "/v1/chat/actions/$id/confirm")
+    fun cancelAction(id: String) { call<JsonElement>("POST", "/v1/chat/actions/$id/cancel") }
+    /** Undoes a confirmed change through the server's existing undo paths (rules, split, settlement). */
+    fun undoAction(id: String) { call<JsonElement>("POST", "/v1/chat/actions/$id/undo") }
     fun split(txnId: String, names: List<String>): SplitOut =
         call("POST", "/v1/splits", json.encodeToString(SplitIn(txnId, names.map { Participant(it) })))
 

@@ -21,6 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
@@ -89,7 +94,8 @@ private fun chipFor(t: TipOut): Pair<String, String>? {
 
 /** A-8: Home "This week" tip card + more tips + "How we worked it out". Numbers come from the server. */
 @Composable
-fun ThisWeek(api: Api, initial: List<TipOut>, hasPayments: Boolean) {
+fun ThisWeek(api: Api, initial: List<TipOut>, hasPayments: Boolean, snapshot: List<app.tovvy.data.SnapItem> = emptyList(),
+             since: String? = null) {
     val ctx = LocalContext.current
     val snack = LocalSnack.current
     val scope = rememberCoroutineScope()
@@ -141,15 +147,16 @@ fun ThisWeek(api: Api, initial: List<TipOut>, hasPayments: Boolean) {
         } else { acted = true; respond(t, "acted", null) }
     }
 
-    SectionHeader("This week", top = 4.dp)
+    SectionHeader(if (current == null && !acted && snapshot.isNotEmpty()) "At a glance" else "This week", top = 4.dp)
     if (current == null) {
         if (acted) CalmNote("Nice. We'll see how it goes.", icon = Icons.Rounded.CheckCircle)
+        else if (snapshot.isNotEmpty()) SnapshotCard(snapshot, since)
         else TovvyCard {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconTile(Icons.Rounded.AutoAwesome, bg = Brand.RoseMilk2, tint = Brand.GuavaDeep)
                 Column(Modifier.weight(1f)) {
                     Text("No tip yet", style = MaterialTheme.typography.titleSmall)
-                    Muted("Tips appear once there's enough to say, often in week 2.")
+                    Muted("Tips appear once there's enough to say, usually week 2 or later. Meanwhile, ask Tovvy where your money went.")
                 }
             }
         }
@@ -181,6 +188,44 @@ fun ThisWeek(api: Api, initial: List<TipOut>, hasPayments: Boolean) {
             onNotUseful = { explain = null; respond(t, "not_useful", "Got it. Fewer tips like this.") },
             onMute = { explain = null; mute(t) })
     }
+}
+
+/** Day-one snapshot: code-computed observations from the last 30 days, shown until the first tip arrives. */
+@Composable
+private fun SnapshotCard(items: List<app.tovvy.data.SnapItem>, since: String?) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.Jamun)
+        .padding(start = 20.dp, end = 18.dp, top = 16.dp, bottom = 4.dp)) {
+        Text(since?.let { "Since $it" } ?: "Your last 30 days", style = MaterialTheme.typography.labelMedium, color = Brand.Marigold)
+        Spacer(Modifier.height(10.dp))
+        items.forEach { it ->
+            val (head, rest) = it.text.split(": ", limit = 2).let { p -> if (p.size == 2) p[0] to p[1] else "" to p[0] }
+            Row(Modifier.padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(snapIcon(it.type), null, Modifier.size(22.dp).padding(top = 2.dp), tint = Brand.Marigold)
+                Column {
+                    if (head.isNotEmpty()) Text(head, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    Text(highlightAmounts(rest, Brand.Marigold), style = TovvyText.Body15.copy(lineHeight = 21.sp),
+                        color = Brand.OnJamun2)
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .14f)))
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { AppState.push(Route.Ask) },
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Ask Tovvy about your month", style = MaterialTheme.typography.titleSmall, color = Color.White)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White)
+        }
+    }
+    Muted("Tips start once there's enough to say, usually week 2 or later.", style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+}
+
+private fun snapIcon(type: String) = when (type) {
+    "busiest_week" -> Icons.Rounded.DateRange
+    "night_owl" -> Icons.Rounded.Bedtime
+    "regular" -> Icons.Rounded.Storefront
+    "small_stuff" -> Icons.Rounded.LocalCafe
+    else -> Icons.Rounded.Today
 }
 
 @Composable

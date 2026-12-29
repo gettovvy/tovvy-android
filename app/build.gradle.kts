@@ -11,6 +11,12 @@ plugins {
 // and fall back to neutral defaults: they compile and run their tests, but can't talk to Tovvy's server.
 val privateDir: File = rootProject.file("../android-private")
 val usePrivate = privateDir.isDirectory && !providers.gradleProperty("tovvy.public").isPresent
+// Official release signing key: kept OUTSIDE every repo (~/.tovvy-secrets, or TOVVY_KEYSTORE_PROPS). Public builds and
+// machines without it fall back to the debug key.
+val signingProps = Properties().apply {
+    val f = File(System.getenv("TOVVY_KEYSTORE_PROPS") ?: (System.getProperty("user.home") + "/.tovvy-secrets/keystore.properties"))
+    if (usePrivate && f.exists()) f.inputStream().use { load(it) }
+}
 val releaseProps = Properties().apply {
     val f = File(privateDir, "release.properties")
     if (usePrivate && f.exists()) f.inputStream().use { load(it) }
@@ -48,8 +54,8 @@ android {
         applicationId = "app.tovvy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         for (k in listOf("PROJECT_ID", "PROJECT_NUMBER", "APP_ID", "API_KEY", "WEB_CLIENT_ID")) {
             buildConfigField("String", "FB_$k", "\"${firebase[k] ?: ""}\"")
@@ -70,6 +76,14 @@ android {
         }
     }
 
+    signingConfigs {
+        if (signingProps.getProperty("storeFile") != null) create("tovvy") {
+            storeFile = file(signingProps.getProperty("storeFile"))
+            storePassword = signingProps.getProperty("storePassword")
+            keyAlias = signingProps.getProperty("keyAlias")
+            keyPassword = signingProps.getProperty("keyPassword")
+        }
+    }
     buildTypes {
         debug {
             applicationIdSuffix = ".dev"
@@ -85,7 +99,7 @@ android {
             buildConfigField("String", "API_BASE", "\"${releaseValue("api.base", "TOVVY_API_BASE", "https://api.example.invalid")}\"")
             buildConfigField("boolean", "DEV_AUTH", "false")
             buildConfigField("String", "API_PIN", "\"${releaseValue("api.pin", "TOVVY_API_PIN", "")}\"")
-            signingConfig = signingConfigs.getByName("debug")   // internal beta only; real key (overlay) before Play
+            signingConfig = signingConfigs.findByName("tovvy") ?: signingConfigs.getByName("debug")
         }
     }
 

@@ -27,4 +27,21 @@ class DecodeTest {
         assertEquals(9000000L, out.items[0].amount_minor)
         assertEquals(null, out.items[1].payee)
     }
+
+    @Test fun chatProposalAndActionDecode() {
+        val body = """{"answer":"Tap Confirm to put Landing Site under Entertainment.","intent":"agent",
+            "phrased_by":"llm","facts":{"tools":["propose_recategorise"]},"items":[],
+            "proposal":{"id":"p1","kind":"recategorise","summary":"Put all LANDING SITE payments under Entertainment, including future ones.",
+            "items":[{"id":"t1","occurred_at":"2026-12-07T21:00:00+05:30","payee":"LANDING SITE","amount_minor":150000,
+            "user_share_minor":null,"direction":"debit","category":"unknown","category_label":"Other"}],
+            "payments_count":3,"total_minor":300000,"category":"entertainment","expires_at":"2026-12-20T18:15:00+05:30"}}"""
+        val out = json.decodeFromString<ChatOut>(body)
+        assertEquals(3, out.proposal?.payments_count)
+        assertEquals(300000L, out.proposal?.total_minor)
+        assertEquals(null, json.decodeFromString<ChatOut>("""{"answer":"a","intent":"unknown","proposal":null}""").proposal)
+        val done = json.decodeFromString<ChatActionOut>("""{"proposal_id":"p1","kind":"recategorise",
+            "message":"Done. Moved 3 payments from LANDING SITE to Entertainment. Future ones will follow.","changed":3,
+            "rule_ids":["r1"],"split_id":null,"settlement_id":null,"can_undo":true}""")
+        assertEquals(listOf("r1"), done.rule_ids)
+    }
 }

@@ -168,7 +168,8 @@ fun rememberImporter(): Importer {
                     val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
                     require(bytes.size < 20_000_000) { "File too large" }
                     val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-                    val parsed = PaytmStatement(Redactor(Keys::digest)).parse(Xlsx.read(bytes.inputStream()))
+                    val me = Prefs(ctx).holderName        // own name -> [ACCOUNT_HOLDER], so transfers to yourself count as own transfers
+                    val parsed = PaytmStatement(Redactor(Keys::digest).apply { holderName = { me } }).parse(Xlsx.read(bytes.inputStream()))
                     if (parsed.rows.isEmpty()) error("No transactions found in this file.")
                     val api = Api(Prefs(ctx))
                     var out = parsed.rows.chunked(2000).map { api.importStatement("paytm", sha, it) }
@@ -322,10 +323,15 @@ fun PaymentScreen(t0: Txn) {
                         PrimaryButton("Split this", { splitting = true }, small = true)
                     }
                 }
-                if (d.evidence.isNotEmpty()) {
+                val kept = d.evidence.filter { it.body.isNotBlank() }
+                if (d.evidence.isNotEmpty() && kept.isEmpty()) {
+                    SectionHeader("Seen in ${d.evidence.size} alert${if (d.evidence.size == 1) "" else "s"}")
+                    Muted("Alert text is removed after 30 days. The payment stays.", style = MaterialTheme.typography.bodySmall)
+                }
+                if (kept.isNotEmpty()) {
                     SectionHeader("Seen in ${d.evidence.size} alert${if (d.evidence.size == 1) "" else "s"}")
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        d.evidence.take(3).forEach { e ->
+                        kept.take(3).forEach { e ->
                             val sms = e.source_family.contains("sms", ignoreCase = true)
                             AlertPing((if (sms) "Bank SMS" else "App notification") + " · " + when_(e.observed_at), e.body.take(300), sms)
                         }

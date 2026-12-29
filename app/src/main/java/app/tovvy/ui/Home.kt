@@ -69,7 +69,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun rememberApi(): Api { val ctx = LocalContext.current; return remember { Api(Prefs(ctx)) } }
 
-private data class HomeData(val d: Dashboard, val h: Health, val p: People, val tips: List<TipOut>, val places: PlacesOut?)
+private data class HomeData(val d: Dashboard, val h: Health, val p: People, val tips: List<TipOut>, val places: PlacesOut?,
+                            val snap: app.tovvy.data.Snapshot?)
 
 private data class Problem(val title: String, val body: String?, val button: String?, val fix: String?)
 
@@ -116,8 +117,8 @@ fun HomeScreen(goTab: (Tab) -> Unit) {
         }
         Loading(AppState.dataVersion, {
             HomeData(api.dashboard(), api.health(), api.people(), runCatching { api.tips().items }.getOrDefault(emptyList()),
-                runCatching { api.places() }.getOrNull())
-        }, placeholder = { HomeSkeleton() }) { (d, h, p, tips, places), _ ->
+                runCatching { api.places() }.getOrNull(), runCatching { api.snapshot() }.getOrNull())
+        }, placeholder = { HomeSkeleton() }) { (d, h, p, tips, places, snap), _ ->
             val problems = if (stopped) emptyList() else h.warnings.mapNotNull { PROBLEMS[it] }
             LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
                 if (stopped) item {
@@ -153,7 +154,7 @@ fun HomeScreen(goTab: (Tab) -> Unit) {
                     Spacer(Modifier.height(26.dp))
                 }
                 item { AskBar { AppState.push(Route.Ask) }; Spacer(Modifier.height(22.dp)) }
-                item { ThisWeek(api, tips, d.payments > 0) }
+                item { ThisWeek(api, tips, d.payments > 0, snap?.items.orEmpty(), snap?.since) }
                 if (d.payments > 0 || p.total_owed_to_you_minor > 0) item {
                     SectionHeader("This month")
                     SpendCard(d, p, stopped) { goTab(Tab.People) }

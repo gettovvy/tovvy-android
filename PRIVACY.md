@@ -59,6 +59,8 @@ Push messages contain only a type and a count (`push/Push.kt`). The app then fet
 
 ## 7. On the server (private, summarised here for completeness)
 - **AI processing:** an AI service (OpenAI) reads the redacted text to work out each payment. It isn't used to train their models.
+- **Alert text:** the redacted alert text is blanked 30 days after the alert. Your payments, categories and splits stay.
+- **Ask Tovvy chats:** your questions and Tovvy's answers are kept for 30 days so you can scroll back; the Tovvy team may read them to fix wrong answers. Clear them any time in the app.
 - **Your controls:** you can export everything or delete your account from Home → Account. Deletion is immediate; encrypted backups age out within about a month.
 
 ## 8. Verify it yourself
