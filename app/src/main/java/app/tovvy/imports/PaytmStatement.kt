@@ -22,6 +22,8 @@ class PaytmStatement(private val redactor: Redactor) {
 
     class Unrecognized : Exception("This doesn't look like a Paytm or PhonePe statement.")
 
+    private var own: Set<String> = emptySet()
+
     private enum class Col { DATE, TIME, DETAILS, OTHER, ACCOUNT, AMOUNT, REF, STATUS, TAG, TYPE }
 
     private val aliases = mapOf(
@@ -45,6 +47,10 @@ class PaytmStatement(private val redactor: Redactor) {
             val cols = header(sheet.rows[hdrIdx])!!
             val out = ArrayList<StatementRowIn>()
             var skipped = 0
+            // QA: "Transfer to XXXXXX1234" is an own transfer only when 1234 is one of the user's own instruments in this
+            // statement ("Paid by / Credited to XXXXXX1234"); rent to a landlord's account must stay spending.
+            own = cols[Col.ACCOUNT]?.let { a -> sheet.rows.drop(hdrIdx + 1).mapNotNull { r ->
+                r.getOrNull(a)?.let { LAST4.findAll(it).lastOrNull()?.value?.takeLast(4) } }.toSet() } ?: emptySet()
             for (r in sheet.rows.drop(hdrIdx + 1)) {
                 if (r.all { it.isNullOrBlank() }) continue
                 if (cols[Col.AMOUNT]?.let { r.getOrNull(it) }.isNullOrBlank()) continue   // footers and notes, not rows
@@ -87,8 +93,12 @@ class PaytmStatement(private val redactor: Redactor) {
         val other = cell(Col.OTHER)
         val vpa = other?.let { VPA.find(it)?.value }
         // PhonePe "Transfer to XXXXXX6264": money moved to the user's own account -> own transfer on the server
-        val name = if (OWN_ACCOUNT.matches(details.trim())) "[ACCOUNT_HOLDER]"
-            else PREFIX.replace(details, "").trim().ifEmpty { null }?.let { redactor.redact(it).take(120) }
+        val ownTo = OWN_ACCOUNT.find(details.trim())?.groupValues?.get(2)?.takeLast(4)
+        val name = when {
+            ownTo != null && ownTo in own -> "[ACCOUNT_HOLDER]"
+            ownTo != null -> "Bank account transfer"                 // someone else's account: stays To a person
+            else -> PREFIX.replace(details, "").trim().ifEmpty { null }?.let { redactor.redact(it).take(120) }
+        }
         val status = when (cell(Col.STATUS)?.lowercase()) {
             null, "", "success", "successful", "completed" -> "successful"
             "failed", "failure", "declined" -> "failed"
@@ -117,7 +127,7 @@ class PaytmStatement(private val redactor: Redactor) {
         private val PAID = Regex("^(paid|sent|money sent|payment to|transferred)", RegexOption.IGNORE_CASE)
         private val PREFIX = Regex("^(paid to|money sent to|sent to|received from|money received from|payment to|" +
             "transferred to)\\s*", RegexOption.IGNORE_CASE)
-        private val OWN_ACCOUNT = Regex("^transfer(red)? to x+\\d{3,4}$", RegexOption.IGNORE_CASE)
+        private val OWN_ACCOUNT = Regex("^transfer(red)? to x+(\\d{3,4})$", RegexOption.IGNORE_CASE)
         private val VPA = Regex("[\\w.\\-]{2,}@[a-zA-Z]{2,}")
         private val REF = Regex("\\d{6,}")
         private val LAST4 = Regex("\\d{4,}")
