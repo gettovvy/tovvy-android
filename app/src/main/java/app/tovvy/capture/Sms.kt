@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
 import app.tovvy.BuildConfig
+import app.tovvy.data.Beta
 import app.tovvy.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ object Sms {
     suspend fun scanInbox(ctx: Context): Int {
         if (!permitted(ctx)) return 0
         val prefs = Prefs(ctx)
-        if (prefs.capturePaused) {             // paused/withdrawn: never backfill this period later
+        if (!Beta.captureAllowed(prefs)) {     // paused/withdrawn/not invited: never backfill this period later
             prefs.smsWatermarkMs = System.currentTimeMillis()
             return 0
         }

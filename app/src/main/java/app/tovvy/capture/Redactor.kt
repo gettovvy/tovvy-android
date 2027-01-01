@@ -46,9 +46,11 @@ class Redactor(private val digest: (ns: String, value: String) -> String) {
     private val phone = Regex("(?<![\\w,.])(?:\\+91[\\s-]?)?[6-9]\\d{9}(?![\\w,.])")
     // QA-14: "••4821" is a masked account and "2026-11-26" a date: neither is a code
     private val shortNumber = Regex("(?<![\\w₹.,/:*•\\[-])\\d{4,8}(?![\\w,/:\\]\\-]|\\.\\d)")
-    // QA-17: a trailing full stop or comma ends it. QA manual pass: never inside our own tokens ("[ACCT:acct_b123456789a]"
-    // has 9+ digits in its hash ~3% of the time), so letters, "_" and "[" before the run rule it out.
-    private val longDigits = Regex("(?<![\\w,.\\[])\\d{9,}(?!\\d|[,.]\\d)")
+    // QA-17: a trailing full stop or comma ends it. Letters before the run are fine (QA-60: NEFT UTR "N2633…",
+    // UMRN "HDFC7072…" must be tokenised); only a run that starts inside one of our own tokens is skipped
+    // ("[ACCT:acct_b123456789a]" has 9+ digits in its hash ~3% of the time).
+    private val longDigits = Regex("(?<![\\d,.])\\d{9,}(?!\\d|[,.]\\d)")
+    private val ownToken = Regex("\\[[A-Z]+:[a-z]+_[0-9a-z]+\\]")
     // Defense in depth for QA-5: a short number next to code/OTP/PIN wording is a secret, never uploaded.
     private val codeNear = Regex("(?i)\\b(code|otp|pin|passcode)\\b([^\\d₹]{0,15})(?<![\\d,.])\\d{4,8}(?![\\d,.])")
     private val codeBefore = Regex("(?i)(?<![\\d,.₹])\\b\\d{4,8}\\b(?=\\s+(is|as) your\\b)")
@@ -68,7 +70,10 @@ class Redactor(private val digest: (ns: String, value: String) -> String) {
         // QA-5 safety net: any remaining standalone 4-8 digit number that isn't an amount is treated as a code.
         // (Dates/times contain / : -, masked accounts start with X/*, amounts follow ₹/Rs/INR or carry decimals.)
         s = shortNumber.replace(s) { m -> if (Filter.isAmount(s, m.range.first)) m.value else "[CODE]" }
-        s = longDigits.replace(s) { tok("ID", "ref", it.value) }
+        val spans = ownToken.findAll(s).map { it.range }.toList()
+        s = longDigits.replace(s) { m ->
+            if (spans.any { m.range.first in it }) m.value else tok("ID", "ref", m.value)
+        }
         return s
     }
 }

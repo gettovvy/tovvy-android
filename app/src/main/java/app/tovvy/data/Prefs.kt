@@ -5,7 +5,17 @@ import java.util.UUID
 
 /** Small local settings. No financial content is stored here. */
 class Prefs(ctx: Context) {
+    val context: Context = ctx.applicationContext
     private val p = ctx.getSharedPreferences("tovvy", Context.MODE_PRIVATE)
+
+    /** ADR-020: Firebase uid the server last said is invited to the beta; null = not (yet) known to be. */
+    var approvedUid: String?
+        get() = p.getString("approved_uid", null)
+        set(v) = p.edit().putString("approved_uid", v).apply()
+    /** ADR-020: true once any beta-access answer (or a sign-out) was seen; closes the pre-allowlist upgrade path. */
+    var betaChecked: Boolean
+        get() = p.getBoolean("beta_checked", false)
+        set(v) = p.edit().putBoolean("beta_checked", v).apply()
 
     /** One id per install. Synchronized + commit: first-launch workers and UI race to create it. */
     val deviceId: String

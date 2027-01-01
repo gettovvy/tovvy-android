@@ -3,6 +3,7 @@ package app.tovvy.capture
 import android.content.Context
 import app.tovvy.data.Keys
 import app.tovvy.data.PendingEvent
+import app.tovvy.data.Beta
 import app.tovvy.data.Prefs
 import app.tovvy.data.TovvyDb
 import app.tovvy.places.Places
@@ -15,7 +16,7 @@ object Capture {
 
     suspend fun sms(ctx: Context, sender: String?, body: String, sentAtMs: Long, path: String): Boolean {
         appCtx = ctx.applicationContext
-        if (Prefs(ctx).capturePaused || !Filter.acceptSms(sender, body)) return false
+        if (!Beta.captureAllowed(Prefs(ctx)) || !Filter.acceptSms(sender, body)) return false
         // Same id from live receiver and inbox scan (sender + SC timestamp + body) -> server sees a duplicate.
         val id = "sms:" + Keys.eventId("$sender|$sentAtMs|$body")
         return enqueue(ctx, PendingEvent(id, path, "sms", sender, sender ?: "", redactor.redact(body), sentAtMs))
@@ -24,7 +25,7 @@ object Capture {
     suspend fun notification(ctx: Context, pkg: String, key: String, title: String, text: String, postedMs: Long,
                              smsCaptureActive: Boolean): Boolean {
         appCtx = ctx.applicationContext
-        if (Prefs(ctx).capturePaused || !Filter.acceptNotification(pkg, title, text, smsCaptureActive)) return false
+        if (!Beta.captureAllowed(Prefs(ctx)) || !Filter.acceptNotification(pkg, title, text, smsCaptureActive)) return false
         val id = "ntf:" + Keys.eventId("$pkg|$key|$postedMs|$title|$text")
         val sender = if (pkg in Filter.SMS_APPS) title else null
         return enqueue(ctx, PendingEvent(id, "notification", pkg, sender, redactor.redact(title),

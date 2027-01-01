@@ -54,8 +54,8 @@ android {
         applicationId = "app.tovvy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.2.3-beta"
+        versionCode = 6
+        versionName = "0.2.4-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         for (k in listOf("PROJECT_ID", "PROJECT_NUMBER", "APP_ID", "API_KEY", "WEB_CLIENT_ID")) {
             buildConfigField("String", "FB_$k", "\"${firebase[k] ?: ""}\"")
@@ -90,6 +90,8 @@ android {
             // Emulator -> host machine dev server; dev auth only works against TOVVY_ENV=dev servers.
             buildConfigField("String", "API_BASE", "\"http://10.0.2.2:8800\"")
             buildConfigField("boolean", "DEV_AUTH", "true")
+            // ADR-020 QA: email sent with dev tokens ("dev:<uid>|<email>") to test the beta gate; empty = none.
+            buildConfigField("String", "DEV_EMAIL", "\"${(System.getenv("TOVVY_DEV_EMAIL") ?: "").filter { it.isLetterOrDigit() || it in "@._+-" }}\"")
             buildConfigField("String", "API_PIN", "\"\"")
         }
         release {
@@ -98,6 +100,7 @@ android {
             // Server URL + certificate pin: private overlay, env (TOVVY_API_BASE / TOVVY_API_PIN), or a neutral default.
             buildConfigField("String", "API_BASE", "\"${releaseValue("api.base", "TOVVY_API_BASE", "https://api.example.invalid")}\"")
             buildConfigField("boolean", "DEV_AUTH", "false")
+            buildConfigField("String", "DEV_EMAIL", "\"\"")
             buildConfigField("String", "API_PIN", "\"${releaseValue("api.pin", "TOVVY_API_PIN", "")}\"")
             signingConfig = signingConfigs.findByName("tovvy") ?: signingConfigs.getByName("debug")
         }

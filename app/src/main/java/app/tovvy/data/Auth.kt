@@ -104,6 +104,7 @@ object Auth {
         if (!configured) return
         withContext(Dispatchers.IO) { Push.unregister(context) }   // stop pushes to this phone for the old account
         TovvyDb.get(context).pending().clear()
+        Beta.signedOut(Prefs(context))                              // next account must pass the beta check itself
         FirebaseAuth.getInstance().signOut()
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
     }

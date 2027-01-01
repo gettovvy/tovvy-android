@@ -54,6 +54,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.tovvy.capture.Sms
 import app.tovvy.data.Api
 import app.tovvy.data.Auth
+import app.tovvy.data.Beta
 import app.tovvy.data.Prefs
 import app.tovvy.push.Push
 import app.tovvy.ui.theme.Brand
@@ -75,9 +76,26 @@ class MainActivity : ComponentActivity() {
                 var signedIn by remember { mutableStateOf(!Auth.required || Auth.signedIn) }
                 var welcomed by remember { mutableStateOf(prefs.welcomeSeen || signedIn) }
                 if (Auth.required) DisposableEffect(Unit) { onDispose(Auth.observe { signedIn = it }) }
+                // ADR-020 beta gate. Server is authoritative; a known-invited account (or a pre-allowlist install that
+                // had consented) gets in straight away and is re-checked in the background.
+                fun who() = if (Auth.required) Auth.uid else prefs.devUid
+                fun trusted() = Beta.approved(prefs, who()) || Beta.legacy(prefs)
+                var gate by remember { mutableStateOf<Gate>(if (trusted()) Gate.In else Gate.Checking) }
+                var recheck by remember { mutableIntStateOf(0) }
+                DisposableEffect(Unit) {
+                    Beta.onNotInvited = { recheck++ }
+                    onDispose { Beta.onNotInvited = null }
+                }
+                LaunchedEffect(signedIn, recheck) {
+                    if (!signedIn) { gate = Gate.Checking; return@LaunchedEffect }
+                    if (gate !is Gate.In || !trusted()) gate = Gate.Checking
+                    runCatching { withContext(Dispatchers.IO) { Api(prefs).access() } }
+                        .onSuccess { a -> Beta.remember(prefs, who(), a); gate = if (a.approved) Gate.In else Gate.Out(a) }
+                        .onFailure { if (gate !is Gate.In) gate = Gate.Failed }
+                }
                 // Server is authoritative for consent (version bumps, withdrawal on another device).
-                LaunchedEffect(signedIn) {
-                    if (!signedIn) return@LaunchedEffect
+                LaunchedEffect(signedIn, gate == Gate.In) {
+                    if (!signedIn || gate != Gate.In) return@LaunchedEffect
                     runCatching { withContext(Dispatchers.IO) { Api(prefs).me() } }.onSuccess { me ->
                         prefs.consentedVersion = if (me.capture_allowed) me.capture_consent.version else null
                         AppState.consented = me.capture_allowed
@@ -91,6 +109,15 @@ class MainActivity : ComponentActivity() {
                         when {
                             !signedIn && !welcomed -> Welcome { prefs.welcomeSeen = true; welcomed = true }
                             !signedIn -> SignIn()
+                            gate == Gate.Checking -> AccessCheck(failed = false) {}
+                            gate == Gate.Failed -> AccessCheck(failed = true) { recheck++ }
+                            gate is Gate.Out && AppState.stack.lastOrNull() == Route.Account -> {
+                                BackHandler { AppState.pop() }
+                                AccountScreen()
+                            }
+                            gate is Gate.Out -> Waitlist((gate as Gate.Out).access, onMyData = { AppState.push(Route.Account) }) { a ->
+                                Beta.remember(prefs, who(), a); gate = if (a.approved) Gate.In else Gate.Out(a)
+                            }
                             AppState.restarting -> ConsentScreen(onCancel = { AppState.restarting = false })
                             // Withdrawn consent keeps Home readable in stopped mode (design 39); new users see the notice.
                             !AppState.consented && !AppState.onboarded -> ConsentScreen()

@@ -155,7 +155,8 @@ class Api(private val prefs: Prefs) {
     val device get() = DeviceIn(prefs.deviceId, "android-${android.os.Build.VERSION.SDK_INT}", BuildConfig.VERSION_NAME)
 
     private fun token(forceRefresh: Boolean = false): String =
-        if (BuildConfig.DEV_AUTH) "dev:${prefs.devUid}" else Auth.idToken(forceRefresh)
+        if (BuildConfig.DEV_AUTH) "dev:${prefs.devUid}" + BuildConfig.DEV_EMAIL.let { if (it.isEmpty()) "" else "|$it" }
+        else Auth.idToken(forceRefresh)
 
     private inline fun <reified T> call(method: String, path: String, body: String? = null): T {
         val text = text(method, path, body)
@@ -179,6 +180,7 @@ class Api(private val prefs: Prefs) {
             val text = r.body.string()
             if (!r.isSuccessful) {
                 val code = runCatching { json.parseToJsonElement(text).let { (it as JsonObject)["detail"].toString() } }.getOrNull()
+                if (r.code == 403 && code?.contains("not_invited") == true) Beta.notInvited(prefs)
                 throw ApiException(r.code, code)
             }
             return text
@@ -197,6 +199,9 @@ class Api(private val prefs: Prefs) {
         call<Unit>("POST", "/v1/tips/mute", "{\"type\":\"$type\",\"muted\":$muted}")
     }
     fun me(): Me = call("GET", "/v1/me")
+    /** ADR-020: is this Google account invited? Never creates an account on the server. */
+    fun access(): Access = call("GET", "/v1/access")
+    fun joinWaitlist(): Access = call("POST", "/v1/waitlist")
     fun consent(version: String, granted: Boolean, purpose: String = "capture") {
         call<Unit>("POST", "/v1/consents", json.encodeToString(ConsentIn(purpose, version, granted)))
     }
