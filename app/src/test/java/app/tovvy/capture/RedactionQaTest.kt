@@ -38,4 +38,12 @@ class RedactionQaTest {
         assertTrue(gpay, sms in gpay)
         assertFalse(gpay, "4821" in gpay)
     }
+
+    @Test fun ownTokensAreNeverReTokenised() {
+        val d = { ns: String, _: String -> "${ns}b123456789abc" }          // a hash with 9+ digits in a row
+        val r = Redactor(d)
+        val out = r.redact("Rs 500 debited from Kotak A/c XX4821 to SHOP. Ref 600000000101.")
+        assertTrue(out, "[ACCT:acct_acctb123456789abc]" in out && "[REF:ref_refb123456789abc]" in out)
+        assertFalse(out, "[ID:" in out)
+    }
 }

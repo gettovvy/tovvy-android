@@ -46,7 +46,9 @@ class Redactor(private val digest: (ns: String, value: String) -> String) {
     private val phone = Regex("(?<![\\w,.])(?:\\+91[\\s-]?)?[6-9]\\d{9}(?![\\w,.])")
     // QA-14: "••4821" is a masked account and "2026-11-26" a date: neither is a code
     private val shortNumber = Regex("(?<![\\w₹.,/:*•\\[-])\\d{4,8}(?![\\w,/:\\]\\-]|\\.\\d)")
-    private val longDigits = Regex("(?<![\\d,.])\\d{9,}(?!\\d|[,.]\\d)")   // QA-17: a trailing full stop or comma ends it
+    // QA-17: a trailing full stop or comma ends it. QA manual pass: never inside our own tokens ("[ACCT:acct_b123456789a]"
+    // has 9+ digits in its hash ~3% of the time), so letters, "_" and "[" before the run rule it out.
+    private val longDigits = Regex("(?<![\\w,.\\[])\\d{9,}(?!\\d|[,.]\\d)")
     // Defense in depth for QA-5: a short number next to code/OTP/PIN wording is a secret, never uploaded.
     private val codeNear = Regex("(?i)\\b(code|otp|pin|passcode)\\b([^\\d₹]{0,15})(?<![\\d,.])\\d{4,8}(?![\\d,.])")
     private val codeBefore = Regex("(?i)(?<![\\d,.₹])\\b\\d{4,8}\\b(?=\\s+(is|as) your\\b)")

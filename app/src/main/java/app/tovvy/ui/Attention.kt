@@ -144,7 +144,9 @@ private fun RepaymentCard(api: Api, iv: Intervention, obls: Map<String, Obl>) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (pick == id) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked, null,
                         Modifier.size(22.dp), tint = Brand.Jamun)
-                    Text("  " + (o?.let { "${it.note ?: it.person} · ${inr(it.remaining_minor)}" } ?: "An open split"),
+                    // QA manual pass: options from one split all had the same note; the person is what differs
+                    Text("  " + (o?.let { ob -> listOfNotNull(ob.person, ob.note?.takeUnless { n -> n.startsWith("[") },
+                        inr(ob.remaining_minor)).joinToString(" · ") } ?: "An open split"),
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 }
             }
