@@ -71,12 +71,13 @@ fun TryChip(label: String, text: String, onClick: (() -> Unit)?, enabled: Boolea
     val shape = RoundedCornerShape(24.dp)
     Box {
         Box(Modifier.matchParentSize().offset(y = 4.dp).clip(shape).background(Color.Black.copy(alpha = .18f)))
-        Row(Modifier.clip(shape).background(Color.White).let { if (onClick != null) it.clickable(enabled = enabled, onClick = onClick) else it }
+        Row(Modifier.clip(shape).background(Brand.Bg).let { if (onClick != null) it.clickable(enabled = enabled, onClick = onClick) else it }
             .heightIn(min = 48.dp).padding(start = 16.dp, end = 18.dp, top = 12.dp, bottom = 12.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$label: $text" },
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = TovvyText.ChipLabel, color = Brand.GuavaDeep)
-            Text(text, style = TovvyText.ChipText, color = Brand.Jamun.copy(alpha = if (enabled) 1f else .6f))
+            // GTM: Marigold is the tip card's accent in dark; on the white light-mode pill it would fail contrast
+            Text(label, style = TovvyText.ChipLabel, color = if (Brand.isDark) Brand.Marigold else Brand.GuavaDeep)
+            Text(text, style = TovvyText.ChipText, color = Brand.Ink.copy(alpha = if (enabled) 1f else .6f))
         }
     }
 }
@@ -153,7 +154,7 @@ fun ThisWeek(api: Api, initial: List<TipOut>, hasPayments: Boolean, snapshot: Li
         else if (snapshot.isNotEmpty()) SnapshotCard(snapshot, since)
         else TovvyCard {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconTile(Icons.Rounded.AutoAwesome, bg = Brand.RoseMilk2, tint = Brand.GuavaDeep)
+                IconTile(Icons.Rounded.AutoAwesome, bg = Brand.Surface2, tint = Brand.GuavaDeep)
                 Column(Modifier.weight(1f)) {
                     Text("No tip yet", style = MaterialTheme.typography.titleSmall)
                     Muted("Tips appear once there's enough to say, usually week 2 or later. Meanwhile, ask Tovvy where your money went.")
@@ -175,10 +176,10 @@ fun ThisWeek(api: Api, initial: List<TipOut>, hasPayments: Boolean, snapshot: Li
         Spacer(Modifier.height(12.dp))
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             list.drop(1).forEach { t ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Jamun)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Hero)
                     .clickable { more = false; explain = t }.padding(16.dp)) {
-                    Text(highlightAmounts(t.title, Brand.Marigold), style = TovvyText.TipTitle.copy(fontSize = 19.sp, lineHeight = 23.sp), color = Color.White)
-                    Text(t.body, style = MaterialTheme.typography.bodyMedium, color = Brand.OnJamun2, modifier = Modifier.padding(top = 4.dp))
+                    Text(highlightAmounts(t.title, Brand.Marigold), style = TovvyText.TipTitle.copy(fontSize = 19.sp, lineHeight = 23.sp), color = Brand.OnHero)
+                    Text(t.body, style = MaterialTheme.typography.bodyMedium, color = Brand.OnHero2, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -193,7 +194,7 @@ fun ThisWeek(api: Api, initial: List<TipOut>, hasPayments: Boolean, snapshot: Li
 /** Day-one snapshot: code-computed observations from the last 30 days, shown until the first tip arrives. */
 @Composable
 private fun SnapshotCard(items: List<app.tovvy.data.SnapItem>, since: String?) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.Jamun)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.Hero)
         .padding(start = 20.dp, end = 18.dp, top = 16.dp, bottom = 4.dp)) {
         Text(since?.let { "Since $it" } ?: "Your last 30 days", style = MaterialTheme.typography.labelMedium, color = Brand.Marigold)
         Spacer(Modifier.height(10.dp))
@@ -202,18 +203,18 @@ private fun SnapshotCard(items: List<app.tovvy.data.SnapItem>, since: String?) {
             Row(Modifier.padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(snapIcon(it.type), null, Modifier.size(22.dp).padding(top = 2.dp), tint = Brand.Marigold)
                 Column {
-                    if (head.isNotEmpty()) Text(head, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    if (head.isNotEmpty()) Text(head, style = MaterialTheme.typography.titleSmall, color = Brand.OnHero)
                     Text(highlightAmounts(rest, Brand.Marigold), style = TovvyText.Body15.copy(lineHeight = 21.sp),
-                        color = Brand.OnJamun2)
+                        color = Brand.OnHero2)
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .14f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Brand.OnHero.copy(alpha = .14f)))
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { AppState.push(Route.Ask) },
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Ask Tovvy about your month", style = MaterialTheme.typography.titleSmall, color = Color.White)
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White)
+            Text("Ask Tovvy about your month", style = MaterialTheme.typography.titleSmall, color = Brand.OnHero)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Brand.OnHero)
         }
     }
     Muted("Tips start once there's enough to say, usually week 2 or later.", style = MaterialTheme.typography.bodySmall,
@@ -232,7 +233,7 @@ private fun snapIcon(type: String) = when (type) {
 private fun TipCard(t: TipOut, first: Boolean, busy: Boolean, onAct: () -> Unit, onExplain: () -> Unit,
                     onHide: () -> Unit, onNotUseful: () -> Unit, onMute: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.Jamun)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.Hero)
         .padding(start = 20.dp, end = 18.dp, top = 14.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -240,35 +241,36 @@ private fun TipCard(t: TipOut, first: Boolean, busy: Boolean, onAct: () -> Unit,
                     pushStyle(androidx.compose.ui.text.SpanStyle(color = Brand.Marigold)); append("Your first tip"); pop()
                     append(" · from your payments")
                 } else append("Tip from your payments")
-            }, style = MaterialTheme.typography.labelMedium, color = Brand.OnJamun2, modifier = Modifier.weight(1f))
+            }, style = MaterialTheme.typography.labelMedium, color = Brand.OnHero2, modifier = Modifier.weight(1f))
             Box {
                 IconButton(onClick = { menu = true }, Modifier.size(48.dp).offset(x = 12.dp)) {
-                    Icon(Icons.Rounded.MoreVert, "More options for this tip", tint = Color.White)
+                    Icon(Icons.Rounded.MoreVert, "More options for this tip", tint = Brand.OnHero)
                 }
-                DropdownMenu(menu, { menu = false }, containerColor = Color.White) {
+                DropdownMenu(menu, { menu = false }, containerColor = Brand.Raised,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Line)) {
                     DropdownMenuItem({ Text("Hide for now") }, { menu = false; onHide() })
                     DropdownMenuItem({ Text("Not useful") }, { menu = false; onNotUseful() })
                     DropdownMenuItem({ Text("Mute this kind") }, { menu = false; onMute() })
                 }
             }
         }
-        Text(highlightAmounts(t.title, Brand.Marigold), style = TovvyText.TipTitle, color = Color.White,
+        Text(highlightAmounts(t.title, Brand.Marigold), style = TovvyText.TipTitle, color = Brand.OnHero,
             modifier = Modifier.semantics { contentDescription = "Tip. ${t.title}" })
         Spacer(Modifier.height(6.dp))
-        Text(t.body, style = TovvyText.Body15.copy(lineHeight = 21.sp), color = Brand.OnJamun2)
+        Text(t.body, style = TovvyText.Body15.copy(lineHeight = 21.sp), color = Brand.OnHero2)
         Spacer(Modifier.height(16.dp))
         if (t.type == "owed_by_friends" && t.action != null) {
             Button(onClick = onAct, enabled = !busy, shape = CircleShape, modifier = Modifier.heightIn(min = 44.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Jamun)) {
+                colors = ButtonDefaults.buttonColors(containerColor = Brand.OnHero, contentColor = Brand.Hero)) {
                 Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text("Send a nudge", style = MaterialTheme.typography.labelLarge)
             }
         } else chipFor(t)?.let { (label, text) -> TryChip(label, text, onAct, enabled = !busy) }
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .14f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Brand.OnHero.copy(alpha = .14f)))
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onExplain), verticalAlignment = Alignment.CenterVertically) {
-            Text("How we worked it out", style = MaterialTheme.typography.titleSmall, color = Color.White)
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White)
+            Text("How we worked it out", style = MaterialTheme.typography.titleSmall, color = Brand.OnHero)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Brand.OnHero)
         }
     }
 }

@@ -29,6 +29,7 @@ import app.tovvy.data.Api
 import app.tovvy.data.Auth
 import app.tovvy.data.Prefs
 import app.tovvy.ui.theme.Brand
+import app.tovvy.ui.theme.BrandMoment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,7 +43,7 @@ sealed interface Gate {
 }
 
 @Composable
-private fun Brandmark() {
+private fun Brandmark() = BrandMoment {
     SoftCard(padding = PaddingValues(vertical = 28.dp), radius = 32.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.tovvy_icon), null, Modifier.size(64.dp))
@@ -66,7 +67,7 @@ fun AccessCheck(failed: Boolean, onRetry: () -> Unit) {
             Text("Check your internet and try again.", style = MaterialTheme.typography.bodyLarge)
         } else {
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(28.dp), strokeWidth = 3.dp,
-                color = Brand.Jamun)
+                color = Brand.Ink)
         }
     }
 }
@@ -103,6 +104,8 @@ fun Waitlist(access: Access, onMyData: () -> Unit, onChanged: (Access) -> Unit) 
                 modifier = Modifier.fillMaxWidth(), onClick = { run(CHECKING) { it.access() } })
         }
         // QA-61: an account whose invite was removed can still download or delete what's stored
+        if (access.has_account) Text("Your invite has ended. Your data is still yours.",
+            style = MaterialTheme.typography.bodyMedium, color = Brand.Ink2, modifier = Modifier.padding(bottom = 4.dp))
         if (access.has_account) LinkButton("Download or delete my data", enabled = busy == null, onClick = onMyData)
         if (Auth.required) LinkButton("Use another Google account", enabled = busy == null, onClick = {
             scope.launch { Auth.signOut(ctx) }     // back to sign-in; nothing was stored for this account

@@ -77,6 +77,7 @@ import app.tovvy.data.Auth
 import app.tovvy.data.Prefs
 import app.tovvy.push.Push
 import app.tovvy.ui.theme.Brand
+import app.tovvy.ui.theme.BrandMoment
 import app.tovvy.ui.theme.TovvyText
 import app.tovvy.work.Workers
 import app.tovvy.work.captureState
@@ -86,7 +87,7 @@ import kotlinx.coroutines.withContext
 
 /** A full-height flow page: scrolling content, buttons pinned at the bottom. */
 @Composable
-fun FlowPage(bg: Color = Color.White, buttons: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun FlowPage(bg: Color = Brand.Bg, buttons: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(16.dp))
@@ -102,15 +103,15 @@ fun FlowPage(bg: Color = Color.White, buttons: @Composable ColumnScope.() -> Uni
 private fun IconLine(icon: ImageVector, text: String, muted: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, null, Modifier.size(22.dp), tint = Brand.GuavaDeep)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = if (muted) Brand.Ink2 else Brand.Jamun, modifier = Modifier.weight(1f))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = if (muted) Brand.Ink2 else Brand.Ink, modifier = Modifier.weight(1f))
     }
 }
 
 // ------------------------------------------------------------------ 01 Welcome
 
 @Composable
-fun Welcome(onStart: () -> Unit) {
-    FlowPage(bg = Brand.RoseMilk, buttons = { PrimaryButton("Get started", onStart, Modifier.fillMaxWidth()) }) {
+fun Welcome(onStart: () -> Unit) = BrandMoment(fullScreen = true) {
+    FlowPage(bg = Brand.Surface, buttons = { PrimaryButton("Get started", onStart, Modifier.fillMaxWidth()) }) {
         Spacer(Modifier.height(8.dp))
         Wordmark(30.dp)
         Spacer(Modifier.height(36.dp))
@@ -119,10 +120,10 @@ fun Welcome(onStart: () -> Unit) {
         Text("Tovvy reads the money alerts on your phone and turns them into small tips from your own spending. " +
             "It also remembers who owes you.", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 25.sp))
         Spacer(Modifier.height(26.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.Jamun).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.Hero).padding(20.dp)) {
             Eyebrow("Example tip", Brand.Marigold)
             Spacer(Modifier.height(8.dp))
-            Text(highlightAmounts("4 late-night food orders. ₹1,640.", Brand.Marigold), style = TovvyText.TipTitle, color = Color.White)
+            Text(highlightAmounts("4 late-night food orders. ₹1,640.", Brand.Marigold), style = TovvyText.TipTitle, color = Brand.OnHero)
             Spacer(Modifier.height(14.dp))
             TryChip("Try", "Cook 2 of them. Keep about ₹600.", onClick = null)
         }
@@ -157,11 +158,13 @@ fun SignIn() {
         })
         Text("Tovvy can't move money.", style = MaterialTheme.typography.bodySmall, color = Brand.Ink2, modifier = Modifier.padding(top = 8.dp))
     }) {
-        SoftCard(padding = PaddingValues(vertical = 36.dp), radius = 32.dp) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painterResource(R.drawable.tovvy_icon), null, Modifier.size(72.dp))
-                Spacer(Modifier.height(14.dp))
-                Wordmark(28.dp)
+        BrandMoment {
+            SoftCard(padding = PaddingValues(vertical = 36.dp), radius = 32.dp) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(painterResource(R.drawable.tovvy_icon), null, Modifier.size(72.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Wordmark(28.dp)
+                }
             }
         }
         Spacer(Modifier.height(28.dp))
@@ -171,8 +174,8 @@ fun SignIn() {
         Spacer(Modifier.height(18.dp))
         listOf("Only to sign you in", "Never your Gmail, contacts or Drive", "Delete your account any time").forEach {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(Brand.Jamun), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = Color.White)
+                Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(Brand.Primary), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = Brand.OnPrimary)
                 }
                 Text(it, style = MaterialTheme.typography.titleSmall)
             }
@@ -311,7 +314,7 @@ fun Onboarding(done: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             FilterVisual()
             Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.RoseMilk).padding(14.dp, 12.dp),
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Surface).padding(14.dp, 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Lock, null, Modifier.size(22.dp), tint = Brand.GuavaDeep)
                 Text("Tovvy can't make payments, so it has no use for your OTPs.", style = MaterialTheme.typography.titleSmall)
@@ -341,7 +344,7 @@ fun Onboarding(done: () -> Unit) {
             SoftCard(padding = PaddingValues(16.dp, 20.dp)) {
                 Text("Rs.240.00 debited from A/c XX•• via UPI to SHARMA TEA STALL. Not you? Call your bank.",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)).background(Color.White).padding(14.dp, 12.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)).background(Brand.Bg).padding(14.dp, 12.dp))
                 Text("Bank SMS · example", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                     modifier = Modifier.padding(start = 6.dp, top = 8.dp))
             }
@@ -364,7 +367,7 @@ fun Onboarding(done: () -> Unit) {
             SoftCard(padding = PaddingValues(16.dp, 24.dp), radius = 28.dp) {
                 Muted("Your lock screen", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(14.dp, 12.dp),
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Bg).padding(14.dp, 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.tovvy_icon), null, Modifier.size(36.dp))
                     Column {
@@ -389,14 +392,14 @@ fun Onboarding(done: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             SoftCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(Icons.Rounded.BatteryChargingFull, bg = Color.White)
+                    IconTile(Icons.Rounded.BatteryChargingFull, bg = Brand.Bg)
                     Text("Open battery settings and set Tovvy to Unrestricted or No restrictions.",
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 }
             }
         }
         Step.Location -> LocationStep(next)
-        Step.Done -> FlowPage(bg = Brand.RoseMilk, buttons = { PrimaryButton("Go to Home", done, Modifier.fillMaxWidth()) }) {
+        Step.Done -> BrandMoment(fullScreen = true) { FlowPage(bg = Brand.Surface, buttons = { PrimaryButton("Go to Home", done, Modifier.fillMaxWidth()) }) {
             Spacer(Modifier.height(40.dp))
             Image(painterResource(R.drawable.tovvy_icon), null, Modifier.size(88.dp))
             Spacer(Modifier.height(32.dp))
@@ -405,7 +408,7 @@ fun Onboarding(done: () -> Unit) {
             Text("Spend like you always do. Your payments show up in Activity as they come in, and splits work from day 1. " +
                 "Tips appear once there's enough to say, usually week 2 or later.",
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 25.sp))
-        }
+        } }
     }
 
     if (skipAsk) ConfirmDialog("Continue without it?",
@@ -419,8 +422,8 @@ fun Onboarding(done: () -> Unit) {
 @Composable
 private fun DoneRow(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(Brand.Jamun), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = Color.White)
+        Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(Brand.Primary), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = Brand.OnPrimary)
         }
         Text(text, style = MaterialTheme.typography.titleSmall)
     }
@@ -465,7 +468,7 @@ private fun LocationStep(next: () -> Unit) {
         Spacer(Modifier.height(18.dp))
         SoftCard(padding = PaddingValues(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                IconTile(Icons.Rounded.LocationOn, size = 52.dp, bg = Brand.Jamun, tint = Brand.Marigold)
+                IconTile(Icons.Rounded.LocationOn, size = 52.dp, bg = Brand.Hero, tint = Brand.Marigold)
                 Column {
                     Text("Chai ki tapri", style = MaterialTheme.typography.headlineSmall)
                     Muted("You named it", style = MaterialTheme.typography.labelSmall)

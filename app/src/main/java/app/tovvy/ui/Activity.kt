@@ -80,7 +80,10 @@ private fun amountText(t: Txn): String =
     (if (t.direction == "credit") "+" else "") + (if (t.currency == "INR") inr(t.amount_minor) else "${t.currency} ${t.amount_minor / 100}.${"%02d".format(t.amount_minor % 100)}")
 
 private fun subtitleOf(t: Txn): String {
-    val what = if (t.direction == "credit") (if (t.kind == "settlement") "Paid you back" else "Received") else label(t.category)
+    // No readable payee: the title already is the category ("Other", "To a person"), so don't say it twice.
+    val named = payeeName(t.counterparty, t.category) != label(t.category)
+    val what = if (t.direction == "credit") (if (t.kind == "settlement") "Paid you back" else "Received")
+        else if (named) label(t.category) else "Payment"
     return "$what · ${timeOf(t.occurred_at)}"
 }
 
@@ -102,7 +105,7 @@ fun ActivityScreen() {
         TopBar("Activity") {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More options") }
-                DropdownMenu(menu, { menu = false }, containerColor = Color.White) {
+                DropdownMenu(menu, { menu = false }, containerColor = Brand.Raised) {
                     DropdownMenuItem({ Text("Import a statement") }, { menu = false; importer.pick() })
                 }
             }
@@ -110,7 +113,7 @@ fun ActivityScreen() {
         Loading(AppState.dataVersion, { api.transactions() }) { page, _ ->
             LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
                 if (!hintHidden && page.items.isNotEmpty()) item {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.RoseMilk2)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Surface2)
                         .clickable { importer.pick() }.padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -215,7 +218,7 @@ fun rememberImporter(): Importer {
                 if (busy) {
                     Text("Reading statement…", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Brand.Jamun, trackColor = Brand.RoseMilk)
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Brand.Ink, trackColor = Brand.Surface)
                 }
                 result?.let { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -271,7 +274,7 @@ fun PaymentScreen(t0: Txn) {
             detail?.let { d ->
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More options") }
-                    DropdownMenu(menu, { menu = false }, containerColor = Color.White) {
+                    DropdownMenu(menu, { menu = false }, containerColor = Brand.Raised) {
                         DropdownMenuItem({ Text(if (d.user_excluded) "Count it again" else "Not a real payment") }, { menu = false; exclude(d) })
                     }
                 }
@@ -287,7 +290,7 @@ fun PaymentScreen(t0: Txn) {
                     Spacer(Modifier.height(12.dp))
                     Text(payeeName(d.counterparty, d.category), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                     Text(amountText(t), style = TovvyText.DetailAmount,
-                        color = if (!ok || d.user_excluded) Brand.Jamun.copy(alpha = .6f) else Brand.Jamun,
+                        color = if (!ok || d.user_excluded) Brand.Ink.copy(alpha = .6f) else Brand.Ink,
                         textDecoration = if (d.status == "failed" || d.user_excluded) TextDecoration.LineThrough else null)
                     Muted(longWhen(d.occurred_at) + if (d.direction == "credit") " · Received" else " · Paid", textAlign = TextAlign.Center)
                     Spacer(Modifier.height(14.dp))
@@ -413,14 +416,14 @@ private fun CategorySheet(api: Api, t: Txn, onClose: () -> Unit, onDone: () -> U
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(CATEGORY_LABELS.keys.filter { it != "income_salary" }) { key ->
                 val sel = key == t.category
-                Row(Modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(if (sel) Brand.Jamun else Color.White)
-                    .border(1.5.dp, if (sel) Brand.Jamun else Brand.Line, RoundedCornerShape(16.dp))
+                Row(Modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(if (sel) Brand.Primary else Brand.Bg)
+                    .border(1.5.dp, if (sel) Brand.Primary else Brand.Line, RoundedCornerShape(16.dp))
                     .clickable(enabled = !busy) { pick(key) }.padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(categoryIcon(key), null, Modifier.size(20.dp), tint = if (sel) Color.White else Brand.Jamun)
-                    Text(label(key), style = MaterialTheme.typography.titleSmall, color = if (sel) Color.White else Brand.Jamun,
+                    Icon(categoryIcon(key), null, Modifier.size(20.dp), tint = if (sel) Brand.OnPrimary else Brand.Ink)
+                    Text(label(key), style = MaterialTheme.typography.titleSmall, color = if (sel) Brand.OnPrimary else Brand.Ink,
                         modifier = Modifier.weight(1f), maxLines = 1)
-                    if (sel) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), tint = Color.White)
+                    if (sel) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), tint = Brand.OnPrimary)
                 }
             }
         }
@@ -468,7 +471,7 @@ fun SplitSheet(api: Api, txnId: String, amountMinor: Long, onClose: () -> Unit, 
             val base = amountMinor / n
             val mine = base + amountMinor % n
             Spacer(Modifier.height(14.dp))
-            SoftCard(color = Brand.RoseMilk2, padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), radius = 16.dp) {
+            SoftCard(color = Brand.Surface2, padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), radius = 16.dp) {
                 (listOf("You" to mine) + chosen.map { it to base }).forEach { (who, amt) ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         Text(who, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -508,7 +511,7 @@ fun ShareSheet(text: String, names: List<String>, onClose: () -> Unit) {
         Muted("You choose the app and send it. Tovvy never messages anyone for you.", style = TovvyText.Body15)
         Spacer(Modifier.height(14.dp))
         Text(text, style = TovvyText.Body15, modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)).background(Brand.RoseMilk2)
+            .clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)).background(Brand.Surface2)
             .border(1.dp, Brand.Line, RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)).padding(16.dp, 14.dp))
         Spacer(Modifier.height(16.dp))
         PrimaryButton("Share message", {

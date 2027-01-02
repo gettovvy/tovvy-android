@@ -103,11 +103,11 @@ fun HomeScreen(goTab: (Tab) -> Unit) {
             verticalAlignment = Alignment.CenterVertically) {
             Wordmark(26.dp)
             Spacer(Modifier.weight(1f))
-            Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(Brand.Jamun).clickable { AppState.push(Route.Ask) }
+            Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(Brand.Hero).clickable { AppState.push(Route.Ask) }
                 .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp), tint = Brand.Marigold)
-                Text("Ask", style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White)
+                Text("Ask", style = MaterialTheme.typography.labelLarge, color = Brand.OnHero)
             }
             Spacer(Modifier.width(4.dp))
             Box(Modifier.size(48.dp).clip(CircleShape).clickable { AppState.push(Route.Account) }
@@ -195,12 +195,12 @@ private fun HomeSkeleton() {
 /** Home entry point for Ask Tovvy (P-15). */
 @Composable
 fun AskBar(onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)).background(Brand.RoseMilk2)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)).background(Brand.Surface2)
         .clickable(onClick = onClick).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Rounded.Search, null, tint = Brand.Jamun)
+        Icon(Icons.Rounded.Search, null, tint = Brand.Ink)
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-            Text("Ask about your money", style = MaterialTheme.typography.titleMedium, color = Brand.Jamun)
+            Text("Ask about your money", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
             Muted("e.g. Where did my money go this month?", style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -246,7 +246,7 @@ private fun MonthlyPicture(p: Picture) {
         }
         p.highlights.take(1).forEach { h ->
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.RoseMilk2).padding(12.dp),
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Surface2).padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(20.dp), tint = Brand.GuavaDeep)
                 Text("${label(h.category)} is ${h.direction} ${inr(h.change_minor)} on " +
@@ -332,7 +332,7 @@ private fun WhereYouSpend(api: Api, pl: PlacesOut) {
             if (!first) Divider(); first = false
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconTile(Icons.Rounded.LocationOn, size = 40.dp, bg = Brand.RoseMilk2, tint = Brand.Ink2)
+                IconTile(Icons.Rounded.LocationOn, size = 40.dp, bg = Brand.Surface2, tint = Brand.Ink2)
                 Column(Modifier.weight(1f)) {
                     Text("Unnamed spot", style = MaterialTheme.typography.titleSmall)
                     Muted("${sp.payments} payments" + (sp.payees.firstOrNull()?.let { " · paid to $it" } ?: ""),
@@ -409,7 +409,7 @@ private fun CaptureSection(h: Health, ok: Boolean) {
     TovvyCard(onClick = { AppState.push(Route.Account) }, padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            IconTile(if (ok) Icons.Rounded.GppGood else Icons.Rounded.CloudOff, bg = Brand.RoseMilk2)
+            IconTile(if (ok) Icons.Rounded.GppGood else Icons.Rounded.CloudOff, bg = Brand.Surface2)
             Column(Modifier.weight(1f)) {
                 Text(if (ok) "Watching for money alerts" else "Capture needs a look", style = MaterialTheme.typography.titleSmall)
                 val (listener, sms, _) = remember { app.tovvy.work.captureState(ctx) }
@@ -431,11 +431,11 @@ private fun CoverageGapNote(code: String) {
     val bank = parts.getOrNull(1) ?: "Your bank"
     val limit = parts.getOrNull(2)?.toLongOrNull()?.let(::inr) ?: "a small amount"
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.RoseMilk2).clickable { open = !open }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Surface2).clickable { open = !open }
         .padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Some small UPI payments may not show here.", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) "Hide" else "Here's why", tint = Brand.Jamun)
+            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) "Hide" else "Here's why", tint = Brand.Ink)
         }
         if (open) {
             Spacer(Modifier.height(6.dp))

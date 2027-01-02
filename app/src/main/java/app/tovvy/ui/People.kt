@@ -53,7 +53,7 @@ fun PeopleScreen() {
             LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
                 item {
                     SoftCard(padding = PaddingValues(20.dp), radius = 28.dp) {
-                        Eyebrow("Friends owe you", Brand.Jamun)
+                        Eyebrow("Friends owe you", Brand.Ink)
                         Text(inrWhole(p.total_owed_to_you_minor), style = TovvyText.HeroAmount, modifier = Modifier.padding(top = 4.dp))
                         if (p.total_you_owe_minor > 0) Muted("You owe ${inr(p.total_you_owe_minor)}")
                     }

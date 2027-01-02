@@ -142,7 +142,7 @@ fun Snacker.sorted(message: String, settlementId: String?, api: app.tovvy.data.A
 fun TovvySnackbarHost(snacker: Snacker, modifier: Modifier = Modifier) {
     androidx.compose.material3.SnackbarHost(snacker.host, modifier) { data ->
         Snackbar(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), shape = RoundedCornerShape(16.dp),
-            containerColor = Brand.Jamun, contentColor = Color.White, actionContentColor = Brand.Marigold,
+            containerColor = Brand.Hero, contentColor = Brand.OnHero, actionContentColor = Brand.Marigold,
             action = data.visuals.actionLabel?.let { a ->
                 { TextButton(onClick = { data.performAction() }) { Text(a, color = Brand.Marigold, fontWeight = FontWeight.ExtraBold) } }
             }) {
@@ -161,7 +161,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
                   busy: String? = null, small: Boolean = false) {
     Button(onClick = onClick, enabled = enabled && busy == null, modifier = modifier.heightIn(min = if (small) 44.dp else 52.dp),
         shape = CircleShape, contentPadding = PaddingValues(horizontal = if (small) 18.dp else 24.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Brand.Jamun, contentColor = Color.White,
+        colors = ButtonDefaults.buttonColors(containerColor = Brand.Primary, contentColor = Brand.OnPrimary,
             disabledContainerColor = Brand.DisabledBg, disabledContentColor = Brand.Outline)) {
         if (busy != null) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
@@ -175,9 +175,9 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                     small: Boolean = false, icon: ImageVector? = null) {
     OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = if (small) 44.dp else 52.dp),
-        shape = CircleShape, border = BorderStroke(1.5.dp, if (enabled) Brand.Jamun else Brand.Outline),
+        shape = CircleShape, border = BorderStroke(1.5.dp, if (enabled) Brand.Ink else Brand.Outline),
         contentPadding = PaddingValues(horizontal = if (small) 18.dp else 24.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Jamun)) {
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Ink)) {
         icon?.let { Icon(it, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
         Text(text, style = if (small) MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp) else MaterialTheme.typography.labelLarge)
     }
@@ -185,7 +185,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 
 /** Underlined text action for flows (Not now, Skip for now). */
 @Composable
-fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Brand.Jamun,
+fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Brand.Ink,
                underline: Boolean = true, enabled: Boolean = true) {
     TextButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = color,
@@ -198,13 +198,13 @@ fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 @Composable
 fun TovvyCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp),
               content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Color.White)
+    Column(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Brand.Bg)
         .border(1.dp, Brand.Line, MaterialTheme.shapes.large)
         .let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(padding), content = content)
 }
 
 @Composable
-fun SoftCard(modifier: Modifier = Modifier, color: Color = Brand.RoseMilk, padding: PaddingValues = PaddingValues(16.dp),
+fun SoftCard(modifier: Modifier = Modifier, color: Color = Brand.Surface, padding: PaddingValues = PaddingValues(16.dp),
              radius: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(color).padding(padding), content = content)
 }
@@ -252,7 +252,8 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
 
 @Composable
 fun Wordmark(height: Dp = 26.dp) {
-    Image(painterResource(R.drawable.tovvy_wordmark), contentDescription = "Tovvy", modifier = Modifier.height(height))
+    // Follows the in-app theme (not the phone's night config), so pick the drawable here rather than via values-night.
+    Image(painterResource(if (Brand.isDark) R.drawable.tovvy_wordmark_dark else R.drawable.tovvy_wordmark), contentDescription = "Tovvy", modifier = Modifier.height(height))
 }
 
 // ------------------------------------------------------------------ pills, tiles, avatars
@@ -263,12 +264,12 @@ enum class PillStyle { Soft, Outline, Selected, Sorted }
 fun Pill(text: String, style: PillStyle = PillStyle.Soft, small: Boolean = false, icon: ImageVector? = null,
          onClick: (() -> Unit)? = null) {
     val (bg, fg) = when (style) {
-        PillStyle.Soft -> Brand.RoseMilk to Brand.Jamun
-        PillStyle.Outline -> Color.White to Brand.Jamun
-        PillStyle.Selected -> Brand.Jamun to Color.White
-        PillStyle.Sorted -> Color.White to Brand.Settled
+        PillStyle.Soft -> Brand.Surface to Brand.Ink
+        PillStyle.Outline -> Brand.Bg to Brand.Ink
+        PillStyle.Selected -> Brand.Primary to Brand.OnPrimary
+        PillStyle.Sorted -> Brand.Bg to Brand.Settled
     }
-    val border = when (style) { PillStyle.Outline -> Brand.Jamun; PillStyle.Sorted -> Brand.Settled; else -> null }
+    val border = when (style) { PillStyle.Outline -> Brand.Ink; PillStyle.Sorted -> Brand.Settled; else -> null }
     val shape = CircleShape
     Row(Modifier.let { if (onClick != null) it.heightIn(min = 48.dp) else it }, verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.clip(shape).background(bg).let { m -> border?.let { m.border(1.5.dp, it, shape) } ?: m }
@@ -314,24 +315,24 @@ fun categoryIcon(category: String): ImageVector = when (category) {
 
 @Composable
 fun CategoryTile(category: String, size: Dp = 44.dp, dark: Boolean = false) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * 14 / 44)).background(if (dark) Brand.Jamun else Brand.RoseMilk),
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 14 / 44)).background(if (dark) Brand.Hero else Brand.Surface),
         contentAlignment = Alignment.Center) {
-        Icon(categoryIcon(category), null, Modifier.size(size / 2), tint = if (dark) Color.White else Brand.Jamun)
+        Icon(categoryIcon(category), null, Modifier.size(size / 2), tint = if (dark) Brand.OnHero else Brand.Ink)
     }
 }
 
 @Composable
-fun IconTile(icon: ImageVector, size: Dp = 44.dp, bg: Color = Brand.RoseMilk, tint: Color = Brand.Jamun) {
+fun IconTile(icon: ImageVector, size: Dp = 44.dp, bg: Color = Brand.Surface, tint: Color = Brand.Ink) {
     Box(Modifier.size(size).clip(RoundedCornerShape(size * 14 / 44)).background(bg), contentAlignment = Alignment.Center) {
         Icon(icon, null, Modifier.size(size / 2), tint = tint)
     }
 }
 
 @Composable
-fun Avatar(name: String, size: Dp = 44.dp, bg: Color = Brand.RoseMilk) {
+fun Avatar(name: String, size: Dp = 44.dp, bg: Color = Brand.Surface) {
     Box(Modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Text(name.trim().firstOrNull()?.uppercase() ?: "?", fontFamily = Baloo2, fontWeight = FontWeight.ExtraBold,
-            fontSize = (size.value * 0.42f).sp, color = Brand.Jamun)
+            fontSize = (size.value * 0.42f).sp, color = Brand.Ink)
     }
 }
 
@@ -361,7 +362,7 @@ fun PaymentRow(title: String, subtitle: String, amount: String, category: String
         }
         Spacer(Modifier.width(10.dp))
         Column(horizontalAlignment = Alignment.End) {
-            Text(amount, style = TovvyText.RowAmount, color = if (struck) Brand.Jamun.copy(alpha = .6f) else Brand.Jamun,
+            Text(amount, style = TovvyText.RowAmount, color = if (struck) Brand.Ink.copy(alpha = .6f) else Brand.Ink,
                 textDecoration = if (struck) TextDecoration.LineThrough else null)
             subline?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Brand.Ink2) }
         }
@@ -378,8 +379,8 @@ fun DayHeader(text: String) {
 /** Strong banner for something that stops capture (design-system §8.9). Always first on Home. */
 @Composable
 fun ProblemBanner(title: String, body: String?, button: String?, onButton: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.RoseMilk)
-        .border(2.dp, Brand.Jamun, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Surface)
+        .border(2.dp, Brand.Ink, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(Icons.Rounded.WarningAmber, null, Modifier.size(24.dp), tint = Brand.GuavaDeep)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -394,9 +395,9 @@ fun ProblemBanner(title: String, body: String?, button: String?, onButton: () ->
 @Composable
 fun CalmNote(title: String, body: String? = null, modifier: Modifier = Modifier, icon: ImageVector = Icons.Rounded.Info,
              content: @Composable ColumnScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.RoseMilk2).padding(horizontal = 16.dp, vertical = 14.dp),
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Surface2).padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, null, Modifier.size(22.dp), tint = Brand.Jamun)
+        Icon(icon, null, Modifier.size(22.dp), tint = Brand.Ink)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             body?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Ink2) }
@@ -411,14 +412,14 @@ fun AlertPing(source: String, body: String, sms: Boolean, modifier: Modifier = M
               shadow: Boolean = true, icon: ImageVector? = null, trailing: @Composable (() -> Unit)? = null) {
     val shape = RoundedCornerShape(if (compact) 14.dp else 18.dp)
     Box(modifier.fillMaxWidth()) {
-        if (shadow) Box(Modifier.matchParentSize().offset(3.dp, 4.dp).clip(shape).background(Brand.Jamun))
-        Row(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(2.dp, Brand.Jamun, shape)
+        if (shadow) Box(Modifier.matchParentSize().offset(3.dp, 4.dp).clip(shape).background(Brand.Ink))
+        Row(Modifier.fillMaxWidth().clip(shape).background(Brand.Bg).border(2.dp, Brand.Ink, shape)
             .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = if (compact) 8.dp else 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(if (compact) 28.dp else 34.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (sms) Brand.Guava else Brand.Marigold).border(1.5.dp, Brand.Jamun, RoundedCornerShape(10.dp)),
+                .background(if (sms) Brand.Guava else Brand.Marigold).border(1.5.dp, Brand.OnAccent, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center) {
-                Icon(icon ?: Icons.Rounded.AccountBalance, null, Modifier.size(if (compact) 16.dp else 20.dp), tint = Brand.Jamun)
+                Icon(icon ?: Icons.Rounded.AccountBalance, null, Modifier.size(if (compact) 16.dp else 20.dp), tint = Brand.OnAccent)
             }
             Column(Modifier.weight(1f)) {
                 Text(source, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp), color = Brand.Ink2)
@@ -438,7 +439,7 @@ fun StepProgress(step: Int, total: Int) {
         Row(Modifier.fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(total) { i ->
                 Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp))
-                    .background(if (i < step) Brand.Jamun else Brand.Line))
+                    .background(if (i < step) Brand.Ink else Brand.Line))
             }
         }
         Text("Step $step of $total", style = MaterialTheme.typography.labelMedium, color = Brand.Ink2,
@@ -448,7 +449,7 @@ fun StepProgress(step: Int, total: Int) {
 
 @Composable
 fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
-    SoftCard(modifier.padding(top = 8.dp), color = Brand.RoseMilk2, padding = PaddingValues(horizontal = 20.dp, vertical = 24.dp), radius = 28.dp) {
+    SoftCard(modifier.padding(top = 8.dp), color = Brand.Surface2, padding = PaddingValues(horizontal = 20.dp, vertical = 24.dp), radius = 28.dp) {
         Text(title, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(6.dp))
         Text(body, style = TovvyText.Body15, color = Brand.Ink2)
@@ -467,8 +468,8 @@ fun SkeletonBlock(height: Dp, modifier: Modifier = Modifier, radius: Dp = 24.dp)
 @Composable
 fun TovvySheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Color.White,
-        scrimColor = Brand.Jamun.copy(alpha = .45f), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Brand.Raised,
+        scrimColor = Brand.Scrim.copy(alpha = .45f), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(), content = content)
     }
 }
@@ -476,13 +477,13 @@ fun TovvySheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
 @Composable
 fun ConfirmDialog(title: String, body: String, confirm: String, dismiss: String, destructive: Boolean,
                   onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, containerColor = Color.White, shape = RoundedCornerShape(28.dp),
+    AlertDialog(onDismissRequest = onDismiss, containerColor = Brand.Raised, shape = RoundedCornerShape(28.dp),
         title = { Text(title, style = MaterialTheme.typography.headlineMedium) },
         text = { Text(body, style = TovvyText.Body15, color = Brand.Ink2) },
         confirmButton = { TextButton(onClick = onConfirm) {
-            Text(confirm, style = MaterialTheme.typography.labelLarge, color = if (destructive) Brand.GuavaDeep else Brand.Jamun)
+            Text(confirm, style = MaterialTheme.typography.labelLarge, color = if (destructive) Brand.GuavaDeep else Brand.Ink)
         } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(dismiss, style = MaterialTheme.typography.labelLarge, color = Brand.Jamun) } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismiss, style = MaterialTheme.typography.labelLarge, color = Brand.Ink) } })
 }
 
 @Composable
@@ -494,7 +495,7 @@ fun TovvyField(value: String, onChange: (String) -> Unit, placeholder: String, m
     OutlinedTextField(value, onChange, modifier.fillMaxWidth(), singleLine = singleLine, shape = RoundedCornerShape(16.dp),
         placeholder = { Text(placeholder, color = Brand.Ink2) }, textStyle = MaterialTheme.typography.bodyLarge,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, trailingIcon = trailing,
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brand.Jamun, unfocusedBorderColor = Brand.Outline,
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brand.Ink, unfocusedBorderColor = Brand.Outline,
             cursorColor = Brand.GuavaDeep))
 }
 

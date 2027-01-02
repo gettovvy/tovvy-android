@@ -170,7 +170,7 @@ fun AskScreen() {
         TopBar("Ask Tovvy", onBack = { log.clear(); AppState.pop() }) {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More options") }
-                DropdownMenu(menu, { menu = false }, containerColor = Color.White) {
+                DropdownMenu(menu, { menu = false }, containerColor = Brand.Raised) {
                     DropdownMenuItem({ Text("Clear chat") }, {
                         menu = false
                         scope.launch {
@@ -192,17 +192,17 @@ fun AskScreen() {
                 Spacer(Modifier.height(16.dp))
                 Muted("Your question and the payments needed to answer it go to an AI service (OpenAI) to write the answer. Card " +
                     "and account numbers, phone numbers, UPI IDs and codes like OTPs that you type are scrambled first. " +
-                    "Tovvy keeps your chat for 30 days so you can scroll back, and the Tovvy team may read it to fix " +
+                    "Tovvy keeps your chat for 30 days (backups catch up within about a month) so you can scroll back, and the Tovvy team may read it to fix " +
                     "wrong answers. Clear it any time from ⋮.", style = MaterialTheme.typography.bodySmall)
             }
             items(log) { ex -> ExchangeView(ex, ::openPayment, acting, ::confirm, ::cancel) }
-            if (busy) item { CircularProgressIndicator(Modifier.padding(8.dp).size(24.dp), color = Brand.Jamun, strokeWidth = 2.dp) }
+            if (busy) item { CircularProgressIndicator(Modifier.padding(8.dp).size(24.dp), color = Brand.Ink, strokeWidth = 2.dp) }
         }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TovvyField(text, { if (it.length <= 300) text = it }, "e.g. How much on cabs last month?", Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { ask(text) }))
             IconButton(onClick = { ask(text) }, enabled = text.isNotBlank() && !busy) {
-                Icon(Icons.AutoMirrored.Rounded.Send, "Ask", tint = if (text.isNotBlank()) Brand.Jamun else Brand.Outline)
+                Icon(Icons.AutoMirrored.Rounded.Send, "Ask", tint = if (text.isNotBlank()) Brand.Ink else Brand.Outline)
             }
         }
     }
@@ -212,12 +212,12 @@ fun AskScreen() {
 private fun ExchangeView(ex: Exchange, onOpen: (ChatItem) -> Unit, acting: String?, onConfirm: (ChatProposal) -> Unit,
                          onCancel: (ChatProposal) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(ex.question, style = MaterialTheme.typography.titleSmall, color = Color.White,
-            modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).background(Brand.Jamun)
+        Text(ex.question, style = MaterialTheme.typography.titleSmall, color = Brand.OnPrimary,
+            modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).background(Brand.Primary)
                 .padding(horizontal = 14.dp, vertical = 10.dp))
         ex.error?.let { Text(it, color = Brand.GuavaDeep, style = MaterialTheme.typography.bodyMedium) }
         ex.answer?.let { a ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)).background(Brand.RoseMilk2).padding(16.dp, 14.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)).background(Brand.Surface2).padding(16.dp, 14.dp)) {
                 Text(a.answer, style = TovvyText.Body15)
                 if (a.items.isNotEmpty()) {
                     Muted("Tap a payment to see it or change its category", style = MaterialTheme.typography.labelSmall,

@@ -31,6 +31,10 @@ class Prefs(ctx: Context) {
     var firstTipShown: Boolean
         get() = p.getBoolean("first_tip_shown", false)
         set(v) = p.edit().putBoolean("first_tip_shown", v).apply()
+    /** "system" (default) | "light" | "dark". */
+    var themeMode: String
+        get() = p.getString("theme_mode", null) ?: "system"
+        set(v) = p.edit().putString("theme_mode", v).apply()
     var paytmHintHidden: Boolean
         get() = p.getBoolean("paytm_hint_hidden", false)
         set(v) = p.edit().putBoolean("paytm_hint_hidden", v).apply()

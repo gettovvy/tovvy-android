@@ -16,6 +16,7 @@ import androidx.work.WorkerParameters
 import app.tovvy.BuildConfig
 import app.tovvy.capture.Sms
 import app.tovvy.data.Api
+import app.tovvy.data.Beta
 import app.tovvy.data.ApiException
 import app.tovvy.data.EventIn
 import app.tovvy.data.Heartbeat
@@ -91,6 +92,7 @@ fun captureState(ctx: Context): Triple<Boolean, Boolean?, Boolean> {
 
 suspend fun sendHeartbeat(ctx: Context) {
     val prefs = Prefs(ctx)
+    if (prefs.approvedUid == null && !Beta.legacy(prefs)) return     // QA-63: nothing to report before beta approval
     val (listener, sms, paused) = captureState(ctx)
     Api(prefs).heartbeat(Heartbeat(Api(prefs).device, listener, sms, "none",
         TovvyDb.get(ctx).pending().count(), paused))

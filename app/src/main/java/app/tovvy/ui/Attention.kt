@@ -80,7 +80,7 @@ fun AttentionScreen(count: Int) {
 
 @Composable
 private fun AttentionCard(eyebrow: String, onLater: (() -> Unit)?, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.Bg)
         .border(1.5.dp, Brand.Line, RoundedCornerShape(24.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(eyebrow, style = MaterialTheme.typography.labelMedium, color = Brand.GuavaDeep, modifier = Modifier.weight(1f))
@@ -130,12 +130,17 @@ private fun RepaymentCard(api: Api, iv: Intervention, obls: Map<String, Obl>) {
     val amount = (iv.reason["amount_minor"] as? JsonPrimitive)?.content?.toLongOrNull() ?: iv.transaction?.amount_minor
     val cands = iv.reason["candidate_obligation_ids"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
     var pick by remember { mutableStateOf(cands.singleOrNull()) }
-    val head = amount?.let { "${inr(it)} from $from." } ?: "Money from $from."
+    val head = when {
+        from != "someone" -> amount?.let { "${inr(it)} from $from." } ?: "Money from $from."
+        else -> amount?.let { "${inr(it)} came in." } ?: "Money came in."
+    }
     AttentionCard("Is this a repayment?", onLater = null) {
         val one = cands.singleOrNull()?.let { obls[it] }
-        Text(if (one?.note != null) "$head Is this for ${one.note}?" else "$head Is this a repayment?",
+        // QA-64: name the person, never the split label ("Is this for Shared payment?")
+        Text(if (one != null) "$head Is this ${one.person} paying you back?" else "$head Is this a repayment?",
             style = TovvyText.TipTitle.copy(fontSize = 21.sp, lineHeight = 26.sp))
-        one?.let { Muted("${it.person} owes you ${inr(it.remaining_minor)} for it.", modifier = Modifier.padding(top = 4.dp)) }
+        one?.let { o -> Muted("${o.person} owes you ${inr(o.remaining_minor)}" +
+            (o.note?.takeUnless { n -> n.startsWith("[") }?.let { n -> " for $n" } ?: "") + ".", modifier = Modifier.padding(top = 4.dp)) }
         if (cands.size > 1) {
             Spacer(Modifier.height(8.dp))
             cands.forEach { id ->
@@ -143,7 +148,7 @@ private fun RepaymentCard(api: Api, iv: Intervention, obls: Map<String, Obl>) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { pick = id }.padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (pick == id) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked, null,
-                        Modifier.size(22.dp), tint = Brand.Jamun)
+                        Modifier.size(22.dp), tint = Brand.Ink)
                     // QA manual pass: options from one split all had the same note; the person is what differs
                     Text("  " + (o?.let { ob -> listOfNotNull(ob.person, ob.note?.takeUnless { n -> n.startsWith("[") },
                         inr(ob.remaining_minor)).joinToString(" · ") } ?: "An open split"),

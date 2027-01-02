@@ -13,15 +13,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +52,7 @@ import app.tovvy.data.Api
 import app.tovvy.data.Auth
 import app.tovvy.data.Prefs
 import app.tovvy.ui.theme.Brand
+import app.tovvy.ui.theme.ThemeMode
 import app.tovvy.work.captureState
 import app.tovvy.work.sendHeartbeat
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +60,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingRow(title: String, sub: String? = null, color: Color = Brand.Jamun, onClick: (() -> Unit)? = null,
+fun SettingRow(title: String, sub: String? = null, color: Color = Brand.Ink, onClick: (() -> Unit)? = null,
                trailing: @Composable (() -> Unit)? = { if (onClick != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Brand.Ink2) }) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).let { if (onClick != null) it.clickable(onClick = onClick) else it }
         .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -73,8 +81,8 @@ fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean)
             Text(title, style = MaterialTheme.typography.titleMedium)
             sub?.let { Muted(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize)) }
         }
-        Switch(checked, null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Jamun, checkedThumbColor = Color.White,
-            uncheckedTrackColor = Color.White, uncheckedBorderColor = Brand.Outline, uncheckedThumbColor = Brand.Outline))
+        Switch(checked, null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Primary, checkedThumbColor = Brand.OnPrimary,
+            uncheckedTrackColor = Brand.Bg, uncheckedBorderColor = Brand.Outline, uncheckedThumbColor = Brand.Outline))
     }
 }
 
@@ -88,6 +96,7 @@ fun AccountScreen() {
     var confirm by remember { mutableStateOf<String?>(null) }      // "withdraw" | "delete"
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(prefs.capturePaused) }
     var refresh by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current
@@ -163,6 +172,11 @@ fun AccountScreen() {
                     onClick = { if (!busy) confirm = "delete" })
             }
 
+            SectionHeader("Appearance")
+            TovvyCard(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                SettingRow("Theme", themeLabel(AppState.themeMode), onClick = { picker = true })
+            }
+
             SectionHeader("About")
             TovvyCard(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingRow("Version", BuildConfig.VERSION_NAME, trailing = null)
@@ -182,6 +196,10 @@ fun AccountScreen() {
         PrimaryButton("Close", { notice = false }, Modifier.fillMaxWidth())
     }
 
+    if (picker) ThemePicker(AppState.themeMode, onDismiss = { picker = false }) {
+        AppState.themeMode = it; prefs.themeMode = it; picker = false
+    }
+
     when (confirm) {
         "withdraw" -> ConfirmDialog("Withdraw consent?", "Tovvy stops reading money alerts and drops anything not yet uploaded. " +
             "What's already stored stays until you delete your account.", confirm = "Withdraw", dismiss = "Cancel", destructive = true,
@@ -196,7 +214,7 @@ fun AccountScreen() {
             })
         "delete" -> ConfirmDialog("Delete your Tovvy account?", "This permanently deletes your Tovvy account and everything stored: " +
             "payments, splits and who owes whom. It can't be undone. Encrypted backups are erased within 31 days. Your Google account " +
-            "is not affected." + if (Auth.required) "\n\nYou'll confirm with Google first." else "",
+            "is not affected. Your invite (just your email) stays so you can sign in again; ask us to remove it." + if (Auth.required) "\n\nYou'll confirm with Google first." else "",
             confirm = "Delete", dismiss = "Cancel", destructive = true, onDismiss = { confirm = null }, onConfirm = {
                 confirm = null; busy = true; snack.show("Deleting…")
                 scope.launch {
@@ -220,3 +238,30 @@ fun AccountScreen() {
     }
 }
 
+private fun themeLabel(mode: String) = when (mode) {
+    ThemeMode.LIGHT -> "Light"
+    ThemeMode.DARK -> "Dark"
+    else -> "Use phone setting"
+}
+
+/** Appearance: phone setting (default), light or dark. Applies at once. */
+@Composable
+private fun ThemePicker(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, containerColor = Brand.Raised, shape = RoundedCornerShape(28.dp),
+        title = { Text("Theme", style = MaterialTheme.typography.headlineMedium) },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                ThemeMode.all.forEach { mode ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        .selectable(selected = mode == current, role = Role.RadioButton, onClick = { onPick(mode) }),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = mode == current, onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = Brand.Ink, unselectedColor = Brand.Outline))
+                        Spacer(Modifier.width(12.dp))
+                        Text(themeLabel(mode), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close", style = MaterialTheme.typography.labelLarge, color = Brand.Ink) } })
+}

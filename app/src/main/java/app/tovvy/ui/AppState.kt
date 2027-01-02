@@ -12,6 +12,8 @@ import app.tovvy.data.Prefs
 object AppState {
     var consented by mutableStateOf(false)
     var onboarded by mutableStateOf(false)
+    /** Prefs.themeMode held in state so an Appearance change applies at once. */
+    var themeMode by mutableStateOf("system")
     /** Bumped after any change to payments, splits or people; screens reload on it. */
     var dataVersion by mutableIntStateOf(0)
     fun changed() { dataVersion++ }
@@ -28,6 +30,7 @@ object AppState {
         val p = Prefs(ctx)
         consented = p.consentedVersion != null
         onboarded = p.onboarded
+        themeMode = p.themeMode
     }
 }
 

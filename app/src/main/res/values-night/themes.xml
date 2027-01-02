@@ -1,0 +1,7 @@
+<resources>
+    <!-- Dark window background (Brand Bg) so a dark-mode launch has no white flash. -->
+    <style name="Theme.Tovvy" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">#1A0E21</item>
+    </style>
+</resources>
